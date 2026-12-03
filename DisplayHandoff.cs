@@ -119,9 +119,10 @@ namespace CodexOpening
             }, IntPtr.Zero);
             return rows.ToArray();
         }
-        public void PlaceSplash(Window window)
+        public Rect WorkArea { get { return monitor.Work; } }
+        public void PlaceSplash(Window window, bool useWorkArea = false)
         {
-            var r = monitor.Bounds;
+            var r = useWorkArea ? monitor.Work : monitor.Bounds;
             SetWindowPos(new WindowInteropHelper(window).Handle, new IntPtr(-1), r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top, 0x40);
         }
         public void BeginIntro()

@@ -82,10 +82,16 @@ namespace CodexOpening
                         if (i % 60 == 0) Console.WriteLine("无损逐帧渲染：" + i + "/" + count);
                     }
                     string command = "-hide_banner -loglevel error -y -framerate " + rate + " -i \"" + Path.Combine(folder,"lossless-%05d.png") + "\"";
-                    command += audio ? AudioArguments(p, new List<double> {1.2-start,5.2-start,9.6-start}, folder) : " -an";
+                    command += audio ? AudioArguments(p, new List<double> {1.2,5.2,9.6}, folder, start) : " -an";
                     command += " -t " + N(duration) + " -c:v libx264 -preset medium -crf 14 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart \""+output+"\"";
                     using (var process = Process.Start(new ProcessStartInfo(ffmpeg,command) { UseShellExecute=false,CreateNoWindow=true }))
                     { await Task.Run(delegate { process.WaitForExit(); }); if(process.ExitCode!=0)throw new InvalidOperationException("逐帧视频编码失败。"); }
+                    if(audio)
+                    {
+                        string wave=Path.Combine(folder,"soundtrack.wav");
+                        using(var decode=Process.Start(new ProcessStartInfo(ffmpeg,"-hide_banner -loglevel error -y -i \""+output+"\" -vn -ar 48000 -ac 2 -c:a pcm_s16le \""+wave+"\"") {UseShellExecute=false,CreateNoWindow=true}))
+                        {await Task.Run(delegate {decode.WaitForExit();});if(decode.ExitCode!=0)throw new InvalidOperationException("独立 PCM 音轨导出失败。");}
+                    }
                     File.WriteAllText(Path.Combine(folder,"recording.json"), new JavaScriptSerializer().Serialize(new {frames=count,width=3840,height=2160,rate=rate,seconds=duration,source="固定时刻无损 PNG，逐帧渲染",voiceStarts=new double[]{1.2,5.2,9.6}}));
                     Console.WriteLine("4K 逐帧视频导出完成："+count+" 帧。");
                 }
@@ -94,20 +100,20 @@ namespace CodexOpening
             };
             app.Run(window);return result;
         }
-        private static string AudioArguments(Preferences p, List<double> starts, string folder)
+        private static string AudioArguments(Preferences p, List<double> starts, string folder, double audioOffset = 0)
         {
             if (p.Mode == "dragon")
             {
                 if (starts.Count != 3) throw new InvalidOperationException("原创动画的三段语音起点不完整。");
-                string cmd = " -stream_loop -1 -i \"" + Path.Combine(Program.Root,"assets","eva-terminal.wav") + "\"";
+                string cmd = " -stream_loop -1 -i \"" + Path.Combine(Program.Root,"assets","eva-terminal.wav") + "\" -i \""+Path.Combine(Program.Root,"assets","cinema","grand-theme.wav")+"\"";
                 string filter = "", cinemaDuck = "0"; int[] cues = { 1, 4, 5 }; double[] lengths = { 2.414, 4.085, 4.143 };
                 for (int i=0;i<3;i++)
                 {
                     cmd += " -i \"" + Path.Combine(Program.Root,"assets","reference-voice","cue-"+cues[i]+".wav") + "\"";
                     cinemaDuck += "+between(t,"+N(starts[i])+","+N(starts[i]+lengths[i])+")";
-                    filter += "["+(i+2)+":a]volume=1,adelay="+(int)Math.Round(starts[i]*1000)+":all=1[v"+i+"];";
+                    filter += "["+(i+3)+":a]volume=1.15,adelay="+(int)Math.Round(starts[i]*1000)+":all=1[v"+i+"];";
                 }
-                filter += "[1:a]volume='0.385*if(gt("+cinemaDuck+",0),0.1,1)*min(1,t/0.65)':eval=frame[bgm];[bgm][v0][v1][v2]amix=inputs=4:duration=longest:normalize=0,afade=t=out:st=13.8:d=0.6[audio]";
+                filter += "[1:a]volume='0.09*if(gt("+cinemaDuck+",0),0.18,1)*min(1,t/0.65)':eval=frame[ambience];[2:a]equalizer=f=1800:t=o:w=1.5:g=-3,volume='0.8*if(gt("+cinemaDuck+",0),0.46,1)':eval=frame[score];[ambience][score][v0][v1][v2]amix=inputs=5:duration=longest:normalize=0,afade=t=out:st=13.8:d=0.6,loudnorm=I=-12:TP=-1:LRA=8,aresample=48000,atrim=start="+N(audioOffset)+",asetpts=PTS-STARTPTS[audio]";
                 string f = Path.Combine(folder,"cinema-audio-filter.txt"); File.WriteAllText(f,filter);
                 return cmd+" -filter_complex_script \""+f+"\" -map 0:v -map [audio] -c:a aac -b:a 192k";
             }

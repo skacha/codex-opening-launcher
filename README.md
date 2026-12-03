@@ -1,6 +1,6 @@
 # Codex 开场动画启动器
 
-Windows 本地启动器：先播放开场并完成授权交互，再在同一显示器进入 Codex。支持任务栏入口、英文机械语音、BGM、图片和视频。
+Windows 本地启动器：自动播放开场，再在同一显示器进入最大化的 Codex。支持任务栏入口、英文机械语音、BGM、图片和视频，旧档案主题仍可保留授权交互。
 
 ## 当前分支：原创龙娘空间版
 
@@ -10,13 +10,13 @@ Windows 本地启动器：先播放开场并完成授权交互，再在同一显
 
 角色是原画衍生的深度浮雕，不是完整骨骼模型，也没有背面肖像或行走动作。当前动画源代码为 `assets/cinema-webgl/`，旧二维空间源文件保留在 `assets/cinema-scene/`。视频为 `assets/cinema/startup.mp4`：按 60Hz 固定时刻逐帧渲染 864 张 3840×2160 无损 PNG，再编码为 4K/60fps 有声视频；原画纹理仍受原始素材细节限制。
 
-开头使用视频同源封面，确认后一直保留到视频首帧开始推进，再交叉淡出。空间演出由多层环轨、六个透视面板、320 个运动粒子与光丝构成；工作屏从侧面旋入正面并连续放大，DWM 使用相同缓动路径。
+开头使用视频同源封面，自动开始后一直保留到视频首帧开始推进，再交叉淡出。角色换为彩色光脚悬浮姿态，双脚自然放松下垂并保持高低差，身体缓慢浮沉，裙摆与地台留出距离；环轨、六个透视面板与粒子共用三维相机。
 
-正式接入时还会校准真实客户区，使其与动画播放区域使用相同物理尺寸，减少最后撤掉遮罩时的缩放跳动。
+正式接入使用目标屏的系统工作区，Codex 保持系统最大化，不再强行恢复普通窗口并扩大客户区；DWM 交接最终对齐工作区，保留任务栏空间。
 
-运行 `CodexOpening.exe` 后点击 **START CODEX** 或按 Enter，播放约 14.4 秒；Esc 跳过，Alt+F4 关闭取消。11.3 秒处人物演出结束，才提交应用启动请求。应用尚未就绪时暂停视频等待，保持同屏遮罩；12.7 秒起用 DWM 实时画面衔接放大的屏幕。预览模式不会启动或移动 Codex。原有档案版与通用图片、视频模式保留，可以在设置中切换。
+运行 `CodexOpening.exe` 后自动播放约 14.4 秒，无需点击开始；Esc 跳过，Alt+F4 关闭取消。11.3 秒处人物演出结束，才提交应用启动请求。应用尚未就绪时暂停视频和声音等待，保持同屏遮罩；12.7 秒起用 DWM 实时画面衔接放大的屏幕。预览模式不会启动或移动 Codex。原有档案版与通用图片、视频模式保留，可以在设置中切换。
 
-本机配置已选择 `Mode=dragon`，视频主音量为 100%，原任务栏启动入口继续有效。三段英文机械语音和配乐已混合在视频中，通过设置页的 **Video / Dragon cinema master volume** 调整总音量。
+本机配置为 `Mode=dragon`、`ConfirmRequired=false`，主音量 100%，原任务栏入口继续有效。保留三段英文机械语音，新增原创管弦与合唱风格合成配乐；原生启动优先播放配套 PCM 音轨，失败回退视频原音轨，通过设置页的 **Video / Dragon cinema master volume** 调整总音量。设备诊断只修复本进程被静音或近零的会话，不改变系统总音量。[自动播放、光脚悬浮、声音与窗口验证](docs/自动播放悬浮光脚与配乐.md)。
 
 ```powershell
 # 预览，不操作 Codex
@@ -24,6 +24,7 @@ Windows 本地启动器：先播放开场并完成授权交互，再在同一显
 # 重新导出原创空间动画
 .\render-motion.ps1 -Dragon -Name astral-dragon -DurationSeconds 14.4 -FrameRate 60 -Audio
 Copy-Item artifacts\astral-dragon-preview.mp4 assets\cinema\startup.mp4
+Copy-Item artifacts\astral-dragon-preview-recording\soundtrack.wav assets\cinema\soundtrack.wav
 ```
 
 [原创分镜、验证、素材提示词与绝对路径](docs/原创龙娘空间启动.md) · [预览视频](assets/cinema/startup.mp4)。以下为原档案版的说明，原分支 `feat/bilibili-codex-boot` 保留该版本。

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -29,9 +30,7 @@ namespace CodexOpening
         [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr window, out PixelRect rect);
         [StructLayout(LayoutKind.Sequential)] private struct PixelPoint { public int X,Y; }
         [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr window, ref PixelPoint point);
-        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out PixelRect rect);
-        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window,int command);
-        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,uint flags);
+        [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr window);
 
         private readonly Preferences preferences;
         private readonly DisplayHandoff display;
@@ -48,6 +47,13 @@ namespace CodexOpening
         private long firstFrameAtMs;
         private int decodedWidth, decodedHeight;
         private bool clientAligned;
+        private bool appMaximized, clientWithinWorkArea;
+        private MediaPlayer soundtrack;
+        private bool soundtrackOpened, soundtrackStarted, soundtrackProgressed, audioFallback, audioSessionChecked;
+        private float audioPeak;
+        private double lastAudioProbe=-10;
+        private AudioSessionControl.Snapshot audioState;
+        private Task<AudioSessionControl.Snapshot> audioProbe;
         private int frames;
         private string result = "取消龙娘启动";
 
@@ -78,6 +84,7 @@ namespace CodexOpening
             start.Template=new ControlTemplate(typeof(Button)) { VisualTree=buttonBorder };
             start.FontFamily=new FontFamily("Consolas");start.FontSize=13;start.Foreground=new SolidColorBrush(Color.FromRgb(85,66,105));
             start.Click += delegate { Start(); }; stack.Children.Add(start);
+            if(!p.ConfirmRequired || Program.AutoConfirm)start.Visibility=Visibility.Collapsed;
             gate.Children.Add(stack); grid.Children.Add(gate);
             status = new TextBlock { Text = "ENTER TO START · ESC TO SKIP", FontFamily = new FontFamily("Consolas"), FontSize = 12, Foreground = Brushes.SlateGray, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(20) };
             grid.Children.Add(status);
@@ -87,6 +94,15 @@ namespace CodexOpening
                 PositionWindow();
                 string path = Path.Combine(Program.Root, "assets", "cinema", "startup.mp4");
                 if (!File.Exists(path)) { Fail("龙娘素材不存在"); return; }
+                string wave=Path.Combine(Program.Root,"assets","cinema","soundtrack.wav");
+                if(File.Exists(wave))
+                {
+                    soundtrack=new MediaPlayer { Volume=p.Volume, IsMuted=false };
+                    soundtrack.MediaOpened+=delegate {soundtrackOpened=true;Program.BgmOpened=true;Program.BgmStatus="独立 PCM 音轨已打开";};
+                    soundtrack.MediaFailed+=delegate {audioFallback=true;Program.BgmStatus="PCM 失败，回退视频原音轨";if(soundtrack!=null){soundtrack.Close();soundtrack=null;}media.Volume=p.Volume;};
+                    soundtrack.Open(new Uri(wave));media.Volume=0;
+                }
+                else audioFallback=true;
                 media.Source = new Uri(path); media.Play(); media.Pause();
                 if (!p.ConfirmRequired || Program.AutoConfirm) Start();
                 else { Program.AwaitedConfirmation = true; Program.Outcome = "等待龙娘启动确认"; Program.WriteReport(); }
@@ -102,10 +118,10 @@ namespace CodexOpening
             timer.Tick += Tick;
             Closed += delegate
             {
-                timer.Stop(); media.Stop(); if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
+                timer.Stop(); media.Stop(); if(soundtrack!=null){soundtrack.Close();soundtrack=null;} if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
                 display.Dispose(); Program.Outcome = result;
                 Program.SequenceSeconds = playback.Elapsed.TotalSeconds;
-                Program.VisualStatistics = new { renderer = "WPF video / DWM live handoff", frames = frames, liveThumbnail = thumbnail != IntPtr.Zero, fallback = fallback, firstFrameShown = firstFrameShown, firstFrameAtMs = firstFrameAtMs, videoWidth = decodedWidth, videoHeight = decodedHeight, clientAligned = clientAligned };
+                Program.VisualStatistics = new { renderer = "WPF video / DWM live handoff", frames = frames, liveThumbnail = thumbnail != IntPtr.Zero, fallback = fallback, firstFrameShown = firstFrameShown, firstFrameAtMs = firstFrameAtMs, videoWidth = decodedWidth, videoHeight = decodedHeight, clientAligned = clientAligned, appMaximized = appMaximized, clientWithinWorkArea = clientWithinWorkArea, autoStarted = !p.ConfirmRequired, audioOpened = soundtrackOpened, audioProgressed = soundtrackProgressed, audioFallback = audioFallback, audioPeak = audioPeak, audioSession = audioState };
                 Program.WriteReport();
             };
         }
@@ -113,7 +129,7 @@ namespace CodexOpening
         {
             if (positioned) return; positioned = true;
             handle = new WindowInteropHelper(this).EnsureHandle();
-            if (!Program.Windowed) display.PlaceSplash(this);
+            if (!Program.Windowed) display.PlaceSplash(this,true);
             Program.DisplayDevice = display.Device; Program.SplashDevice = display.WindowDevice(this);
             if (!Program.Preview) display.BeginIntro();
         }
@@ -138,6 +154,7 @@ namespace CodexOpening
         {
             if (closing) return; frames++;
             double t = media.Position.TotalSeconds;
+            UpdateAudio(t);
             // 首帧推进后再交叉淡出封面，禁止在解码空档露出黑色表面。
             if (!firstFrameShown && opened && t > .12)
             {
@@ -154,12 +171,12 @@ namespace CodexOpening
                 if (!ready) ready = display.TryEnter(false);
                 if (!ready)
                 {
-                    if (!holding) { media.Pause(); holding = true; }
+                    if (!holding) { media.Pause(); if(soundtrack!=null)soundtrack.Pause(); holding = true; }
                     status.Text = "CONNECTING TO CODEX…";
                     if (playback.Elapsed.TotalSeconds - waitStarted > 45) Fail("龙娘接入超时");
                     return;
                 }
-                if (holding) { holding = false; media.Play(); }
+                if (holding) { holding = false; media.Play(); if(soundtrackStarted&&soundtrack!=null){soundtrack.Position=media.Position;soundtrack.Play();} }
                 if (!clientAligned) clientAligned = AlignLiveClient();
                 status.Text = "";
                 if (skipping || finished) { Finish("龙娘同屏接入完成"); return; }
@@ -182,21 +199,36 @@ namespace CodexOpening
                 if (t >= 14.35) Finish("龙娘同屏接入完成");
             }
         }
-        // 实际客户区与播放窗口采用相同物理尺寸，避免缩略图撤掉时再缩回工作区。
+        // 独立 PCM 与视频时钟同步，AAC 仍保留在视频中供导出预览和失败回退使用。
+        private void UpdateAudio(double t)
+        {
+            if(soundtrack!=null&&soundtrackOpened&&started&&t>.025&&!holding)
+            {
+                if(!soundtrackStarted){soundtrack.Position=media.Position;soundtrack.Play();soundtrackStarted=true;}
+                if(soundtrack.Position.TotalSeconds>.15){soundtrackProgressed=true;Program.BgmProgressed=true;}
+                if(Math.Abs(soundtrack.Position.TotalSeconds-t)>.18)soundtrack.Position=media.Position;
+            }
+            // 音频设备诊断在后台线程执行，避免阻塞视频的渲染计时器。
+            if(audioProbe!=null&&audioProbe.IsCompleted)
+            {
+                audioState=audioProbe.Result;audioProbe=null;
+                if(audioState.SessionFound)audioSessionChecked=true;
+                audioPeak=Math.Max(audioPeak,audioState.SessionPeak);
+                if(!holding&&t<11.3&&audioState.DeviceVolume<.15f)status.Text="LOW SYSTEM VOLUME · ESC TO SKIP";
+            }
+            if(audioProbe==null&&preferences.Volume>0&&t>.7&&t-lastAudioProbe>2.5)
+            {lastAudioProbe=t;audioProbe=AudioSessionControl.InspectAsync(Process.GetCurrentProcess().Id,!audioSessionChecked);}
+        }
+        // 仅检查系统最大化结果，不再恢复普通窗口并覆盖任务栏。
         private bool AlignLiveClient()
         {
             IntPtr target=display.MainWindow;if(target==IntPtr.Zero)return false;
             PixelRect desired;var hostOrigin=new PixelPoint();
             if(!GetClientRect(handle,out desired)||!ClientToScreen(handle,ref hostOrigin))return false;
-            ShowWindow(target,9);
-            for(int attempt=0;attempt<2;attempt++)
-            {
-                PixelRect outer,client;var origin=new PixelPoint();
-                if(!GetWindowRect(target,out outer)||!GetClientRect(target,out client)||!ClientToScreen(target,ref origin))return false;
-                SetWindowPos(target,IntPtr.Zero,hostOrigin.X-(origin.X-outer.Left),hostOrigin.Y-(origin.Y-outer.Top),desired.Right+(outer.Right-outer.Left-client.Right),desired.Bottom+(outer.Bottom-outer.Top-client.Bottom),0x4|0x10|0x200);
-            }
             PixelRect actual;var actualOrigin=new PixelPoint();
             if(!GetClientRect(target,out actual)||!ClientToScreen(target,ref actualOrigin))return false;
+            appMaximized=IsZoomed(target);var work=display.WorkArea;
+            clientWithinWorkArea=actualOrigin.X>=work.Left-2&&actualOrigin.Y>=work.Top-2&&actualOrigin.X+actual.Right<=work.Right+2&&actualOrigin.Y+actual.Bottom<=work.Bottom+2;
             return Math.Abs(actualOrigin.X-hostOrigin.X)<=2&&Math.Abs(actualOrigin.Y-hostOrigin.Y)<=2&&Math.Abs(actual.Right-desired.Right)<=2&&Math.Abs(actual.Bottom-desired.Bottom)<=2;
         }
         // 随视频屏幕扩大的归一化关键帧，保留 16:9 比例与多屏物理坐标。
@@ -207,7 +239,10 @@ namespace CodexOpening
             double fit = Math.Min(width / 1920.0, height / 1080.0), vw = 1920 * fit, vh = 1080 * fit;
             double x = .123*(1-u), y = .094*(1-u);
             double w = .736+.264*u, h = .725+.275*u;
-            return new PixelRect { Left = (int)Math.Round((width - vw) / 2 + x * vw), Top = (int)Math.Round((height - vh) / 2 + y * vh), Right = (int)Math.Round((width - vw) / 2 + (x + w) * vw), Bottom = (int)Math.Round((height - vh) / 2 + (y + h) * vh) };
+            double align=Math.Max(0,Math.Min(1,(t-12.7)/1.5));align=align*align*(3-2*align);
+            double left=((width-vw)/2+x*vw)*(1-align),top=((height-vh)/2+y*vh)*(1-align);
+            double actualWidth=w*vw+(width-w*vw)*align,actualHeight=h*vh+(height-h*vh)*align;
+            return new PixelRect { Left=(int)Math.Round(left),Top=(int)Math.Round(top),Right=(int)Math.Round(left+actualWidth),Bottom=(int)Math.Round(top+actualHeight) };
         }
         private void Finish(string outcome)
         {
