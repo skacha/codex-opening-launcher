@@ -120,6 +120,7 @@ namespace CodexOpening
             return rows.ToArray();
         }
         public Rect WorkArea { get { return monitor.Work; } }
+        public Rect MonitorBounds { get { return monitor.Bounds; } }
         public void PlaceSplash(Window window, bool useWorkArea = false)
         {
             var r = useWorkArea ? monitor.Work : monitor.Bounds;
