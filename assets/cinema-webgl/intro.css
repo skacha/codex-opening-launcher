@@ -1,0 +1,12 @@
+/* 紫白启动徽章与自动点击演出；时间由固定帧渲染器控制。 */
+#launch-intro{position:absolute;inset:0;z-index:6;overflow:hidden;background:radial-gradient(ellipse at center,#fcfaff 0%,#f7f3fbf5 54%,#f7f3fbd9 100%);pointer-events:none}
+#launch-emblem{position:absolute;left:50%;top:45%;width:154px;height:154px;transform:translate(-50%,-50%);text-align:center}
+#emblem-core{position:absolute;inset:15px;border-radius:34px;background:linear-gradient(145deg,#a493bc,#77618e);border:1px solid #ffffff;box-shadow:0 16px 45px #7e659c22,inset 0 1px 1px #ffffffaa;display:grid;place-items:center}
+#emblem-core img{width:101px;height:101px;display:block}
+.emblem-orbit{position:absolute;inset:-12px;border:1px solid #bda9d866;border-radius:50%;box-shadow:0 0 0 13px #e8deef44,0 0 0 29px #e9e0f044}
+.emblem-orbit:after{content:"";position:absolute;left:50%;top:-3px;width:5px;height:5px;border-radius:50%;background:#8f76ae;box-shadow:0 0 12px #bfa5dd}
+#activation-pulse{position:absolute;left:50%;top:50%;width:154px;height:154px;border:1px solid #a98bc9;border-radius:50%;transform:translate(-50%,-50%);opacity:0;box-shadow:0 0 35px #cbb7e333}
+#auto-pointer{position:absolute;left:50%;top:50%;width:23px;height:29px;overflow:visible;filter:drop-shadow(0 2px 3px #624a7b33)}
+#auto-pointer path{fill:#faf7ff;stroke:#78608e;stroke-width:1.4;stroke-linejoin:round}
+.emblem-label{position:absolute;top:204px;width:100%;font:18px "Segoe UI",sans-serif;letter-spacing:.24em;padding-left:.24em;color:#493957}
+#connection-state{position:absolute;left:50%;top:244px;width:320px;transform:translateX(-50%);font:8px Consolas,monospace;letter-spacing:.21em;color:#9a85b0}

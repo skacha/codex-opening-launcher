@@ -54,6 +54,7 @@ namespace CodexOpening
         private double lastAudioProbe=-10;
         private AudioSessionControl.Snapshot audioState;
         private Task<AudioSessionControl.Snapshot> audioProbe;
+        private bool softwareComposition;
         private int frames;
         private string result = "取消龙娘启动";
 
@@ -61,7 +62,8 @@ namespace CodexOpening
         {
             preferences = p; display = new DisplayHandoff(Program.RequestedScreen);
             Title = "Codex · Dragon cinema"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
-            Background = new SolidColorBrush(Color.FromRgb(248, 246, 252)); Topmost = true; ShowInTaskbar = false;
+            Background = new SolidColorBrush(Color.FromRgb(248, 246, 252)); Topmost = true;
+            ShowInTaskbar = Program.Preview && Array.IndexOf(Environment.GetCommandLineArgs(),"--visual-audit")>=0;
             Width = 1120; Height = 630; WindowStartupLocation = WindowStartupLocation.CenterScreen;
             var grid = new Grid(); Content = grid;
             media = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, Stretch = Stretch.Uniform, ScrubbingEnabled=true, Opacity=0, Volume = p.Volume };
@@ -121,7 +123,7 @@ namespace CodexOpening
                 timer.Stop(); media.Stop(); if(soundtrack!=null){soundtrack.Close();soundtrack=null;} if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
                 display.Dispose(); Program.Outcome = result;
                 Program.SequenceSeconds = playback.Elapsed.TotalSeconds;
-                Program.VisualStatistics = new { renderer = "WPF video / DWM live handoff", frames = frames, liveThumbnail = thumbnail != IntPtr.Zero, fallback = fallback, firstFrameShown = firstFrameShown, firstFrameAtMs = firstFrameAtMs, videoWidth = decodedWidth, videoHeight = decodedHeight, clientAligned = clientAligned, appMaximized = appMaximized, clientWithinWorkArea = clientWithinWorkArea, autoStarted = !p.ConfirmRequired, audioOpened = soundtrackOpened, audioProgressed = soundtrackProgressed, audioFallback = audioFallback, audioPeak = audioPeak, audioSession = audioState };
+                Program.VisualStatistics = new { renderer = "WPF video / DWM live handoff", softwareComposition = softwareComposition, frames = frames, liveThumbnail = thumbnail != IntPtr.Zero, fallback = fallback, firstFrameShown = firstFrameShown, firstFrameAtMs = firstFrameAtMs, videoWidth = decodedWidth, videoHeight = decodedHeight, clientAligned = clientAligned, appMaximized = appMaximized, clientWithinWorkArea = clientWithinWorkArea, autoStarted = !p.ConfirmRequired, audioOpened = soundtrackOpened, audioProgressed = soundtrackProgressed, audioFallback = audioFallback, audioPeak = audioPeak, audioSession = audioState };
                 Program.WriteReport();
             };
         }
@@ -130,6 +132,13 @@ namespace CodexOpening
             if (positioned) return; positioned = true;
             handle = new WindowInteropHelper(this).EnsureHandle();
             if (!Program.Windowed) display.PlaceSplash(this,true);
+            // 仅此视频窗口使用软件合成，规避副屏或虚拟显示适配器的共享纹理破面。
+            // 不修改注册表、显卡驱动或 Codex 主窗口的渲染方式。
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--video-hardware")<0)
+            {
+                var source=HwndSource.FromHwnd(handle);
+                if(source!=null&&source.CompositionTarget!=null){source.CompositionTarget.RenderMode=RenderMode.SoftwareOnly;softwareComposition=true;}
+            }
             Program.DisplayDevice = display.Device; Program.SplashDevice = display.WindowDevice(this);
             if (!Program.Preview) display.BeginIntro();
         }

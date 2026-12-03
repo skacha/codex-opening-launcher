@@ -1,5 +1,11 @@
 # 第三方来源与许可
 
+## ChatGPT 启动图标
+
+- 白色 Blossom 取自 [OpenAI 官方品牌页](https://openai.com/brand/) 的 SVG，保存提取后的单个核心路径为 `assets/cinema-webgl/chatgpt-blossom.svg`；紫白底板、光环与画面光标由本项目自行绘制。核心路径未变形，来源和使用位置见 `docs/副屏修复与轻屈膝启动.md`。
+- OpenAI / ChatGPT 标识属于 OpenAI。本项目是个人启动画面，不表示官方提供或认可；本项目代码许可不等于该标识的权利许可。
+- 最新轻屈膝彩色立绘与配套深度图由内置 imagegen 编辑生成，最终提示词见上述说明；未采用高抬膝中间图。
+
 ## three.js 三维场景
 
 - 官方项目：https://github.com/mrdoob/three.js ，使用 npm 官方 `three@0.187.0` 发布包。

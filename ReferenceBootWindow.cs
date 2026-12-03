@@ -228,7 +228,7 @@ namespace CodexOpening
             await ready.Task;
             if (initialize) await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride", "{\"width\":1280,\"height\":720,\"deviceScaleFactor\":3,\"mobile\":false}");
             await view.CoreWebView2.ExecuteScriptAsync("window.__CODEX_CAPTURE__.seek(0," + seconds.ToString(CultureInfo.InvariantCulture) + ");");
-            var shot = json.Deserialize<Dictionary<string, object>>(await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", "{\"format\":\"png\",\"fromSurface\":true,\"captureBeyondViewport\":true,\"optimizeForSpeed\":true}"));
+            var shot = json.Deserialize<Dictionary<string, object>>(await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", "{\"format\":\"png\",\"fromSurface\":true,\"captureBeyondViewport\":false,\"clip\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":720,\"scale\":1},\"optimizeForSpeed\":true}"));
             File.WriteAllBytes(output, Convert.FromBase64String((string)shot["data"]));
         }
         public static int Render(Preferences p, string output, int step, double seconds)

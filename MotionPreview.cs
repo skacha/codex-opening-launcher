@@ -77,7 +77,7 @@ namespace CodexOpening
                     {
                         string file = Path.Combine(folder, "lossless-" + i.ToString("00000") + ".png");
                         await window.CaptureCinemaFrame(file, start + (double)i / rate, i == 0);
-                        if (i == 0) using (var bitmap = System.Drawing.Image.FromFile(file))
+                        using (var bitmap = System.Drawing.Image.FromFile(file))
                             if (bitmap.Width != 3840 || bitmap.Height != 2160) throw new InvalidOperationException("逐帧输出尺寸不符：" + bitmap.Width + "x" + bitmap.Height);
                         if (i % 60 == 0) Console.WriteLine("无损逐帧渲染：" + i + "/" + count);
                     }
@@ -113,7 +113,8 @@ namespace CodexOpening
                     cinemaDuck += "+between(t,"+N(starts[i])+","+N(starts[i]+lengths[i])+")";
                     filter += "["+(i+3)+":a]volume=1.15,adelay="+(int)Math.Round(starts[i]*1000)+":all=1[v"+i+"];";
                 }
-                filter += "[1:a]volume='0.09*if(gt("+cinemaDuck+",0),0.18,1)*min(1,t/0.65)':eval=frame[ambience];[2:a]equalizer=f=1800:t=o:w=1.5:g=-3,volume='0.8*if(gt("+cinemaDuck+",0),0.46,1)':eval=frame[score];[ambience][score][v0][v1][v2]amix=inputs=5:duration=longest:normalize=0,afade=t=out:st=13.8:d=0.6,loudnorm=I=-12:TP=-1:LRA=8,aresample=48000,atrim=start="+N(audioOffset)+",asetpts=PTS-STARTPTS[audio]";
+                // 音乐单独淡入 1.6 秒、淡出 2.4 秒；末段语音保留完整，再淡出混响尾音。
+                filter += "[1:a]volume='0.09*if(gt("+cinemaDuck+",0),0.18,1)':eval=frame,afade=t=in:st=0:d=1.6:curve=qsin,afade=t=out:st=12:d=2.4:curve=qsin[ambience];[2:a]equalizer=f=1800:t=o:w=1.5:g=-3,volume='0.8*if(gt("+cinemaDuck+",0),0.46,1)':eval=frame,afade=t=in:st=0:d=1.6:curve=qsin,afade=t=out:st=12:d=2.4:curve=qsin[score];[ambience][score][v0][v1][v2]amix=inputs=5:duration=longest:normalize=0,loudnorm=I=-12:TP=-1:LRA=8,aresample=48000,afade=t=in:st=0:d=0.45:curve=qsin,afade=t=out:st=13.8:d=0.6:curve=qsin,atrim=start="+N(audioOffset)+",asetpts=PTS-STARTPTS[audio]";
                 string f = Path.Combine(folder,"cinema-audio-filter.txt"); File.WriteAllText(f,filter);
                 return cmd+" -filter_complex_script \""+f+"\" -map 0:v -map [audio] -c:a aac -b:a 192k";
             }
