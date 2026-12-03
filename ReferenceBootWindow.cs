@@ -115,7 +115,7 @@ namespace CodexOpening
                     };
                     await core.CallDevToolsProtocolMethodAsync("Page.startScreencast", preferences.Mode == "dragon" ? "{\"format\":\"jpeg\",\"quality\":94,\"maxWidth\":1920,\"maxHeight\":1080,\"everyNthFrame\":1}" : "{\"format\":\"jpeg\",\"quality\":92,\"maxWidth\":1100,\"maxHeight\":700,\"everyNthFrame\":1}");
                 }
-                core.Navigate("https://codex-boot.local/" + (preferences.Mode == "dragon" ? "cinema-scene" : "reference-boot") + "/index.html");
+                core.Navigate("https://codex-boot.local/" + (preferences.Mode == "dragon" ? "cinema-webgl" : "reference-boot") + "/index.html");
                 if (await Task.WhenAny(ready.Task, Task.Delay(20000)) != ready.Task && !disposed) Fail("参考动画初始化超时");
             }
             catch (Exception e) { Program.Log("参考动画初始化失败", e.GetType().Name); Fail(e.GetType().Name); }
@@ -132,7 +132,7 @@ namespace CodexOpening
         }
         private void Message(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            if (disposed || e.Source != "https://codex-boot.local/" + (preferences.Mode == "dragon" ? "cinema-scene" : "reference-boot") + "/index.html") return;
+            if (disposed || e.Source != "https://codex-boot.local/" + (preferences.Mode == "dragon" ? "cinema-webgl" : "reference-boot") + "/index.html") return;
             try
             {
                 var message = json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson);
@@ -164,7 +164,7 @@ namespace CodexOpening
                     if (preferences.ConfirmRequired && !Program.AutoConfirm && !Program.UserConfirmed) { Fail("授权记录不完整"); return; }
                     Complete(skipped ? "手动跳过" : Program.AutoConfirm ? "EVA动画播完" : "原版授权序列完成");
                 }
-                else if (name == "failure") Fail("参考动画脚本失败");
+                else if (name == "failure") { Program.Log("网页绘制错误",message.ContainsKey("message") ? Convert.ToString(message["message"]) : "未知错误"); Fail("参考动画脚本失败"); }
             }
             catch (Exception error) { Program.Log("参考动画消息失败", error.GetType().Name); Fail("接入消息解析失败"); }
         }

@@ -1,5 +1,12 @@
 # 第三方来源与许可
 
+## three.js 三维场景
+
+- 官方项目：https://github.com/mrdoob/three.js ，使用 npm 官方 `three@0.187.0` 发布包。
+- 运行与导出使用本地 `assets/vendor/three/three.module.js`、`three.core.js` 和 `CSS3DRenderer.js`；后者仅将模块入口改为同目录本地引用。
+- 代码许可 MIT，完整副本为 `assets/vendor/three/LICENSE`。保留原有版权与注释。
+- 本项目自行编写三维舞台、相机路径、角色深度浮雕和材质；没有下载第三方角色模型。角色深度图由内置 imagegen 根据用户提供参考的既有立绘生成，说明见 `docs/三维环绕与彩色角色.md`。
+
 ## Dragon Codex Boot 参考
 
 - 参考仓库：https://github.com/yushua0808-cpu/dragon-codex-boot
