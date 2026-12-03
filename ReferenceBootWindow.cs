@@ -227,7 +227,10 @@ namespace CodexOpening
         {
             await ready.Task;
             if (initialize) await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride", "{\"width\":1280,\"height\":720,\"deviceScaleFactor\":3,\"mobile\":false}");
-            await view.CoreWebView2.ExecuteScriptAsync("window.__CODEX_CAPTURE__.seek(0," + seconds.ToString(CultureInfo.InvariantCulture) + ");");
+            string sample=await view.CoreWebView2.ExecuteScriptAsync("(()=>{try{return {ok:true,frame:window.__CODEX_CAPTURE__.seek(0," + seconds.ToString(CultureInfo.InvariantCulture) + ")};}catch(error){return {ok:false,error:String(error)};}})()");
+            var sampleState=json.Deserialize<Dictionary<string,object>>(sample);
+            if(sampleState==null||!sampleState.ContainsKey("ok")||!Convert.ToBoolean(sampleState["ok"]))
+                throw new InvalidOperationException("人物构图检查或场景绘制失败："+(sampleState!=null&&sampleState.ContainsKey("error")?Convert.ToString(sampleState["error"]):"没有返回帧状态"));
             var shot = json.Deserialize<Dictionary<string, object>>(await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", "{\"format\":\"png\",\"fromSurface\":true,\"captureBeyondViewport\":false,\"clip\":{\"x\":0,\"y\":0,\"width\":1280,\"height\":720,\"scale\":1},\"optimizeForSpeed\":true}"));
             File.WriteAllBytes(output, Convert.FromBase64String((string)shot["data"]));
         }

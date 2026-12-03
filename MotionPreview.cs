@@ -92,7 +92,7 @@ namespace CodexOpening
                         using(var decode=Process.Start(new ProcessStartInfo(ffmpeg,"-hide_banner -loglevel error -y -i \""+output+"\" -vn -ar 48000 -ac 2 -c:a pcm_s16le \""+wave+"\"") {UseShellExecute=false,CreateNoWindow=true}))
                         {await Task.Run(delegate {decode.WaitForExit();});if(decode.ExitCode!=0)throw new InvalidOperationException("独立 PCM 音轨导出失败。");}
                     }
-                    File.WriteAllText(Path.Combine(folder,"recording.json"), new JavaScriptSerializer().Serialize(new {frames=count,width=3840,height=2160,rate=rate,seconds=duration,source="固定时刻无损 PNG，逐帧渲染",voiceStarts=new double[]{1.2,5.2,9.6}}));
+                    File.WriteAllText(Path.Combine(folder,"recording.json"), new JavaScriptSerializer().Serialize(new {frames=count,width=3840,height=2160,rate=rate,seconds=duration,source="固定时刻无损 PNG，逐帧渲染",character="完整原画，仅平移与等比缩放",characterVerifiedFrames=count,voiceStarts=new double[]{1.2,5.2,9.6}}));
                     Console.WriteLine("4K 逐帧视频导出完成："+count+" 帧。");
                 }
                 catch(Exception e) { Console.Error.WriteLine("逐帧导出失败："+e.Message); result=1; }

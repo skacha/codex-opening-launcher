@@ -4,15 +4,15 @@ Windows 本地启动器：自动播放开场，再在同一显示器进入最大
 
 ## 当前分支：原创龙娘空间版
 
-最新首屏已换为紫白 ChatGPT 图标，画面光标自动按压后扩散光环并进入角色演出；取消 AWAKEN 大标题。角色改为低幅度轻屈膝悬浮，增加分区体积并自然跟随镜头转向；音乐有 1.6 秒渐入、2.4 秒渐出。针对屏幕 2 已复现的黑色破面，仅启动视频窗口改用软件合成，保留 Codex 主窗口与系统最大化行为。[副屏修复、角色姿态、提示词与完整验证](docs/副屏修复与轻屈膝启动.md)。
+最新版本按用户要求使用完整平面原画，人物只平移、等比缩放与轻微悬浮；取消人物透视转面、深度浮雕、骨骼和局部形变。舞台、环轨和面板继续环绕，保留紫白 ChatGPT 图标自动按压、英文机械语音及配乐渐入渐出。整段预先合成为 MP4，启动时只播放视频并衔接真实窗口。[平面构图、逐帧检查与验证](docs/平面原画与无畸变验证.md)。
 
-当前画面已换为本地 three.js 三维场景：相机沿约 76° 弧线绕过角色，再飞向三维工作屏；地台、环轨、半透明面板共用同一透视相机。角色使用彩色原画和深度图生成有前后表面及侧壁的浮雕网格，保留紫白服饰、淡紫眼睛和肤色。灰度图仅计算体积，不用于最终上色。[三维环绕、素材生成与验证说明](docs/三维环绕与彩色角色.md)。
+人物以独立的屏幕空间图片显示，`object-fit: contain` 保持原图比例，前后阶段始终使用同一张彩色光脚立绘。`character-frame.js` 用同一个缩放量计算宽高，并约束整个人物留在画面内。舞台由 three.js 离线渲染，人物不进入舞台的透视容器。旧浮雕与三维重建试做已停用。
 
-`feat/dragon-cinema` 参照 [Dragon Codex Boot](https://github.com/yushua0808-cpu/dragon-codex-boot) 的空间演出与屏幕展开衔接，重新制作本项目自己的画面：白紫观测空间、龙娘唤醒、悬浮面板、粒子、角色退场与工作区展开。没有沿用上游视频或原音轨。
+`feat/dragon-cinema` 参照 [Dragon Codex Boot](https://github.com/yushua0808-cpu/dragon-codex-boot) 的空间演出与屏幕展开衔接，重新制作本项目自己的画面：白紫观测空间、角色出场、悬浮面板、环轨、角色退场与工作区展开。没有沿用上游视频或原音轨。
 
-角色是原画衍生的深度浮雕，不是完整骨骼模型，也没有背面肖像或行走动作。当前动画源代码为 `assets/cinema-webgl/`，旧二维空间源文件保留在 `assets/cinema-scene/`。视频为 `assets/cinema/startup.mp4`：按 60Hz 固定时刻逐帧渲染 864 张 3840×2160 无损 PNG，再编码为 4K/60fps 有声视频；原画纹理仍受原始素材细节限制。
+当前动画源代码为 `assets/cinema-webgl/`，视频为 `assets/cinema/startup.mp4`：按 60Hz 固定时刻逐帧输出 864 张 3840×2160 PNG，再编码为 4K/60fps 有声视频。每一帧导出前检查浏览器中人物实际宽高比和画面边界；发现异常即中止，不会继续导出失真的画面。原画实际为 1024×1536，4K 指成片画幅。
 
-开头使用视频同源封面，自动开始后一直保留到视频首帧开始推进，再交叉淡出。角色换为彩色光脚悬浮姿态，双脚自然放松下垂并保持高低差，身体缓慢浮沉，裙摆与地台留出距离；环轨、六个透视面板与粒子共用三维相机。
+开头使用视频同源封面，自动开始后一直保留到视频首帧开始推进，再交叉淡出。角色保留彩色光脚悬浮姿态，双脚自然放松下垂并保持轻微高低差，整体缓慢浮沉。已移除背景星点，避免干扰轮廓和观感。播放器使用 Chromium 视频路径，旧 WPF 软件路径仅供诊断。
 
 正式接入使用目标屏的系统工作区，Codex 保持系统最大化，不再强行恢复普通窗口并扩大客户区；DWM 交接最终对齐工作区，保留任务栏空间。
 
@@ -27,6 +27,10 @@ Windows 本地启动器：自动播放开场，再在同一显示器进入最大
 .\render-motion.ps1 -Dragon -Name astral-dragon -DurationSeconds 14.4 -FrameRate 60 -Audio
 Copy-Item artifacts\astral-dragon-preview.mp4 assets\cinema\startup.mp4
 Copy-Item artifacts\astral-dragon-preview-recording\soundtrack.wav assets\cinema\soundtrack.wav
+Copy-Item artifacts\astral-dragon-preview-recording\lossless-00000.png assets\cinema\poster.png
+# 播放后检查帧统计、音轨与正式接入
+.\verify-cinema.ps1 -Report artifacts\cinema-display2.report.json
+node assets/cinema-webgl/character-frame.test.mjs
 ```
 
 [原创分镜、验证、素材提示词与绝对路径](docs/原创龙娘空间启动.md) · [预览视频](assets/cinema/startup.mp4)。以下为原档案版的说明，原分支 `feat/bilibili-codex-boot` 保留该版本。
@@ -42,7 +46,7 @@ Copy-Item artifacts\astral-dragon-preview-recording\soundtrack.wav assets\cinema
 需要 Windows、已安装的 Windows 商店版 Codex、.NET Framework 4.6.2 或以上与 Microsoft Edge WebView2 Runtime。本机已有所需运行时。第一次构建会从微软官方 NuGet 源下载固定版本 WebView2 SDK；下载包、依赖缓存与网页运行配置均保存在项目所在磁盘。
 
 ```powershell
-git clone --branch feat/bilibili-codex-boot git@github.com:skacha/codex-opening-launcher.git
+git clone --branch feat/dragon-cinema git@github.com:skacha/codex-opening-launcher.git
 cd codex-opening-launcher
 Copy-Item settings.example.json settings.json
 .\build.ps1

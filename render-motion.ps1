@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Path $artifactPath -Force | Out-Null
 $references = @('PresentationFramework.dll','PresentationCore.dll','WindowsBase.dll') | ForEach-Object { '/reference:' + (Join-Path $frameworkPath $_) }
 $references += @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll') | ForEach-Object { '/reference:' + (Join-Path $PSScriptRoot $_) }
 $references += '/reference:System.Drawing.dll'
-$sources = @('Launcher.cs','EvaBootScene.cs','DisplayHandoff.cs','BootTimeline.cs','ReferenceBootWindow.cs','DragonCinemaWindow.cs','AudioSessionControl.cs','MotionPreview.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
+$sources = @('Launcher.cs','EvaBootScene.cs','DisplayHandoff.cs','BootTimeline.cs','ReferenceBootWindow.cs','DragonCinemaWindow.cs','AudioSessionControl.cs','CinemaVideo.cs','MotionPreview.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $exporter = Join-Path $PSScriptRoot 'MotionPreview.exe'
 & $compilerPath /nologo /target:exe /platform:x64 /optimize+ /main:CodexOpening.MotionPreview /reference:System.Web.Extensions.dll /reference:System.Xaml.dll ("/out:$exporter") @references @sources
 if ($LASTEXITCODE -ne 0) { throw '动效导出器编译失败。' }

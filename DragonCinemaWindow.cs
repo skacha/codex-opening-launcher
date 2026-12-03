@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -34,7 +35,7 @@ namespace CodexOpening
 
         private readonly Preferences preferences;
         private readonly DisplayHandoff display;
-        private readonly MediaElement media;
+        private readonly CinemaVideo media;
         private readonly Grid gate;
         private readonly TextBlock status;
         private readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
@@ -55,18 +56,23 @@ namespace CodexOpening
         private AudioSessionControl.Snapshot audioState;
         private Task<AudioSessionControl.Snapshot> audioProbe;
         private bool softwareComposition;
+        private readonly bool legacyPlayer;
+        private readonly Stopwatch cadenceClock=Stopwatch.StartNew();
+        private readonly List<double> uiIntervals=new List<double>();
+        private double lastUi=-1, lastRenderingTick;
         private int frames;
         private string result = "取消龙娘启动";
 
         public DragonCinemaWindow(Preferences p)
         {
             preferences = p; display = new DisplayHandoff(Program.RequestedScreen);
+            legacyPlayer=Array.IndexOf(Environment.GetCommandLineArgs(),"--legacy-player")>=0;
             Title = "Codex · Dragon cinema"; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize;
             Background = new SolidColorBrush(Color.FromRgb(248, 246, 252)); Topmost = true;
             ShowInTaskbar = Program.Preview && Array.IndexOf(Environment.GetCommandLineArgs(),"--visual-audit")>=0;
             Width = 1120; Height = 630; WindowStartupLocation = WindowStartupLocation.CenterScreen;
             var grid = new Grid(); Content = grid;
-            media = new MediaElement { LoadedBehavior = MediaState.Manual, UnloadedBehavior = MediaState.Manual, Stretch = Stretch.Uniform, ScrubbingEnabled=true, Opacity=0, Volume = p.Volume };
+            media = new CinemaVideo(legacyPlayer) {Opacity=0,Volume=p.Volume};
             grid.Children.Add(media);
             gate = new Grid { Background = new SolidColorBrush(Color.FromRgb(248, 246, 252)) };
             string poster=Path.Combine(Program.Root,"assets","cinema","poster.png");
@@ -110,20 +116,23 @@ namespace CodexOpening
                 else { Program.AwaitedConfirmation = true; Program.Outcome = "等待龙娘启动确认"; Program.WriteReport(); }
             };
             media.MediaOpened += delegate { opened = true; decodedWidth=media.NaturalVideoWidth; decodedHeight=media.NaturalVideoHeight; if (started) media.Play(); };
-            media.MediaFailed += delegate { Fail("龙娘视频解码失败"); };
+            media.MediaFailed += delegate { Program.Log("成片播放器",media.Failure);Fail("龙娘视频解码失败"); };
             media.MediaEnded += delegate { finished = true; if (Program.Preview || ready) Finish("龙娘动画播完"); else BeginHandoff(); };
             PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Key == Key.Enter || e.Key == Key.Space) { e.Handled = true; Start(); }
                 if (e.Key == Key.Escape) { e.Handled = true; skipping = true; Program.UserConfirmed = true; if (Program.Preview) Finish("跳过龙娘预览"); else BeginHandoff(); }
             };
-            timer.Tick += Tick;
+            CompositionTarget.Rendering+=RenderFrame;
+            timer.Interval=TimeSpan.FromMilliseconds(200);
+            timer.Tick+=delegate{if(cadenceClock.Elapsed.TotalSeconds-lastRenderingTick>.5)Tick(this,EventArgs.Empty);};
             Closed += delegate
             {
-                timer.Stop(); media.Stop(); if(soundtrack!=null){soundtrack.Close();soundtrack=null;} if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
+                timer.Stop();CompositionTarget.Rendering-=RenderFrame;media.Dispose();if(soundtrack!=null){soundtrack.Close();soundtrack=null;} if (thumbnail != IntPtr.Zero) DwmUnregisterThumbnail(thumbnail);
                 display.Dispose(); Program.Outcome = result;
                 Program.SequenceSeconds = playback.Elapsed.TotalSeconds;
-                Program.VisualStatistics = new { renderer = "WPF video / DWM live handoff", softwareComposition = softwareComposition, frames = frames, liveThumbnail = thumbnail != IntPtr.Zero, fallback = fallback, firstFrameShown = firstFrameShown, firstFrameAtMs = firstFrameAtMs, videoWidth = decodedWidth, videoHeight = decodedHeight, clientAligned = clientAligned, appMaximized = appMaximized, clientWithinWorkArea = clientWithinWorkArea, autoStarted = !p.ConfirmRequired, audioOpened = soundtrackOpened, audioProgressed = soundtrackProgressed, audioFallback = audioFallback, audioPeak = audioPeak, audioSession = audioState };
+                var sorted=new List<double>(uiIntervals);sorted.Sort();double uiDuration=0;int slowFrames=0;foreach(double delta in sorted){uiDuration+=delta;if(delta>50)slowFrames++;}
+                Program.VisualStatistics = new { renderer = media.Backend,videoMetrics=media.Metrics,uiCadence=new{frames=sorted.Count,fps=uiDuration>0?sorted.Count*1000/uiDuration:0,p95FrameMs=sorted.Count>0?sorted[(int)(sorted.Count*.95)]:0,gapsOver50ms=slowFrames},softwareComposition = softwareComposition, frames = frames, liveThumbnail = thumbnail != IntPtr.Zero, fallback = fallback, firstFrameShown = firstFrameShown, firstFrameAtMs = firstFrameAtMs, videoWidth = decodedWidth, videoHeight = decodedHeight, clientAligned = clientAligned, appMaximized = appMaximized, clientWithinWorkArea = clientWithinWorkArea, autoStarted = !p.ConfirmRequired, audioOpened = soundtrackOpened, audioProgressed = soundtrackProgressed, audioFallback = audioFallback, audioPeak = audioPeak, audioSession = audioState };
                 Program.WriteReport();
             };
         }
@@ -132,9 +141,9 @@ namespace CodexOpening
             if (positioned) return; positioned = true;
             handle = new WindowInteropHelper(this).EnsureHandle();
             if (!Program.Windowed) display.PlaceSplash(this,true);
-            // 仅此视频窗口使用软件合成，规避副屏或虚拟显示适配器的共享纹理破面。
+            // 软件合成只保留为旧控件的诊断选项；正式成片使用 Chromium 视频路径。
             // 不修改注册表、显卡驱动或 Codex 主窗口的渲染方式。
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"--video-hardware")<0)
+            if(legacyPlayer&&Array.IndexOf(Environment.GetCommandLineArgs(),"--video-hardware")<0)
             {
                 var source=HwndSource.FromHwnd(handle);
                 if(source!=null&&source.CompositionTarget!=null){source.CompositionTarget.RenderMode=RenderMode.SoftwareOnly;softwareComposition=true;}
@@ -147,6 +156,13 @@ namespace CodexOpening
             if (started || closing) return;
             started = true; Program.UserConfirmed = true; gate.IsHitTestVisible=false;
             status.Text = "PREPARING FIRST FRAME…"; playback.Start(); timer.Start(); if (opened) media.Play();
+        }
+        private void RenderFrame(object sender,EventArgs e)
+        {
+            double now=cadenceClock.Elapsed.TotalSeconds;lastRenderingTick=now;
+            double t=media.Position.TotalSeconds;
+            if(started&&t>.5&&t<11){if(lastUi>=0&&now-lastUi>.001)uiIntervals.Add((now-lastUi)*1000);lastUi=now;}else lastUi=-1;
+            if(started&&!closing)Tick(sender,e);
         }
         private void BeginHandoff()
         {

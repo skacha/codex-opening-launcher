@@ -1,0 +1,3 @@
+/* 人物不进入透视容器，不使用旋转、倾斜、非等比缩放、骨骼或网格形变。 */
+#hero-frame{position:absolute;z-index:3;pointer-events:none;opacity:0;isolation:isolate}
+#hero-image{display:block;width:100%;height:100%;object-fit:contain;transform:none;filter:none}

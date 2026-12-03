@@ -5,13 +5,15 @@
 - 白色 Blossom 取自 [OpenAI 官方品牌页](https://openai.com/brand/) 的 SVG，保存提取后的单个核心路径为 `assets/cinema-webgl/chatgpt-blossom.svg`；紫白底板、光环与画面光标由本项目自行绘制。核心路径未变形，来源和使用位置见 `docs/副屏修复与轻屈膝启动.md`。
 - OpenAI / ChatGPT 标识属于 OpenAI。本项目是个人启动画面，不表示官方提供或认可；本项目代码许可不等于该标识的权利许可。
 - 最新轻屈膝彩色立绘与配套深度图由内置 imagegen 编辑生成，最终提示词见上述说明；未采用高抬膝中间图。
+- 当前成片使用内置 imagegen 清理细节后的 `assets/dragon/dragon-clean-colored-v4.png`，实际尺寸为 1024×1536。完整编辑提示词与当时的透明边缘处理见 `docs/成片播放与清晰度修复.md`；该文中的浮雕和深度图方案已停用。
+- 最终平面版仅使用上述完整彩色 PNG，已停止深度图和三维重建的使用，没有把研究阶段下载的 VRM 模型或三维工具放入发行内容。最终构图与验证见 `docs/平面原画与无畸变验证.md`。
 
 ## three.js 三维场景
 
 - 官方项目：https://github.com/mrdoob/three.js ，使用 npm 官方 `three@0.187.0` 发布包。
 - 运行与导出使用本地 `assets/vendor/three/three.module.js`、`three.core.js` 和 `CSS3DRenderer.js`；后者仅将模块入口改为同目录本地引用。
 - 代码许可 MIT，完整副本为 `assets/vendor/three/LICENSE`。保留原有版权与注释。
-- 本项目自行编写三维舞台、相机路径、角色深度浮雕和材质；没有下载第三方角色模型。角色深度图由内置 imagegen 根据用户提供参考的既有立绘生成，说明见 `docs/三维环绕与彩色角色.md`。
+- 本项目自行编写舞台、相机路径与平面人物构图。早期角色深度浮雕已停用，研究过的第三方角色模型未加入当前动画；深度图的历史说明见 `docs/三维环绕与彩色角色.md`。
 
 ## Dragon Codex Boot 参考
 
@@ -42,6 +44,8 @@
 - 许可全文保存在 `assets/reference-boot/WEBVIEW2-LICENSE.txt`。
 
 SDK DLL 在构建时还原，不直接提交仓库。运行需要电脑已有 WebView2 Runtime，不会修改 Codex 商店包。
+
+龙娘成片播放使用 SDK 提供的 `WebView2CompositionControl`，页面为本项目编写的本地 HTML 视频播放器；没有将三维导出场景放入启动播放路径。组合控件与 DWM 实时画面交接保留原生层级。
 
 ## 角色配色与背景参考
 

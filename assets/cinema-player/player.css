@@ -1,0 +1,2 @@
+/* 只播放烘焙好的成品，不在启动阶段运行三维场景、角色或光影合成。 */
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f7f3fb}video{display:block;width:100%;height:100%;object-fit:contain;background:#f7f3fb}

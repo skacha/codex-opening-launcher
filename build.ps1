@@ -6,7 +6,7 @@ $references = @('PresentationFramework.dll', 'PresentationCore.dll', 'WindowsBas
 $references += @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.Wpf.dll') | ForEach-Object { '/reference:' + (Join-Path $PSScriptRoot $_) }
 $references += '/reference:System.Drawing.dll'
 $arguments = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/utf8output', '/reference:System.Web.Extensions.dll', '/reference:System.Xaml.dll', ('/win32manifest:' + (Join-Path $PSScriptRoot 'app.manifest')), ('/out:' + (Join-Path $PSScriptRoot 'CodexOpening.exe'))) + $references + @((Join-Path $PSScriptRoot 'Launcher.cs'), (Join-Path $PSScriptRoot 'EvaBootScene.cs'), (Join-Path $PSScriptRoot 'DisplayHandoff.cs'), (Join-Path $PSScriptRoot 'BootTimeline.cs'))
-& $compilerPath @arguments (Join-Path $PSScriptRoot 'ReferenceBootWindow.cs') (Join-Path $PSScriptRoot 'DragonCinemaWindow.cs') (Join-Path $PSScriptRoot 'AudioSessionControl.cs')
+& $compilerPath @arguments (Join-Path $PSScriptRoot 'ReferenceBootWindow.cs') (Join-Path $PSScriptRoot 'DragonCinemaWindow.cs') (Join-Path $PSScriptRoot 'AudioSessionControl.cs') (Join-Path $PSScriptRoot 'CinemaVideo.cs')
 if ($LASTEXITCODE -ne 0) { throw '启动器编译失败。' }
 $artifactPath = Join-Path $PSScriptRoot 'artifacts'
 New-Item -ItemType Directory -Path $artifactPath -Force | Out-Null
