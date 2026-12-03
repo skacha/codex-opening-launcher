@@ -14,6 +14,10 @@ if (-not (Test-Path -LiteralPath (Join-Path $sdkRoot 'lib\net462\Microsoft.Web.W
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($packagePath, $sdkRoot)
 }
-Copy-Item -LiteralPath (Join-Path $sdkRoot 'lib\net462\Microsoft.Web.WebView2.Core.dll') -Destination $corePath
-Copy-Item -LiteralPath (Join-Path $sdkRoot 'lib\net462\Microsoft.Web.WebView2.Wpf.dll') -Destination (Join-Path $PSScriptRoot 'Microsoft.Web.WebView2.Wpf.dll')
-Copy-Item -LiteralPath (Join-Path $sdkRoot 'runtimes\win-x64\native\WebView2Loader.dll') -Destination (Join-Path $PSScriptRoot 'WebView2Loader.dll')
+# 导出器运行时 DLL 会被占用；内容相同则不重复覆盖，允许同时构建启动器。
+foreach ($sdkFile in @('lib\net462\Microsoft.Web.WebView2.Core.dll','lib\net462\Microsoft.Web.WebView2.Wpf.dll','runtimes\win-x64\native\WebView2Loader.dll')) {
+    $sdkSource = Join-Path $sdkRoot $sdkFile
+    $sdkDestination = Join-Path $PSScriptRoot (Split-Path $sdkFile -Leaf)
+    if ((Test-Path -LiteralPath $sdkDestination) -and (Get-FileHash -LiteralPath $sdkSource).Hash -eq (Get-FileHash -LiteralPath $sdkDestination).Hash) { continue }
+    Copy-Item -LiteralPath $sdkSource -Destination $sdkDestination
+}

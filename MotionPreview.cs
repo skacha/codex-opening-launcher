@@ -11,7 +11,7 @@ using System.Windows;
 
 namespace CodexOpening
 {
-    // 直接录制同一个原版网页运行时；不用另一个绘制器拼接替代画面。
+    // 导出实际网页画面；龙娘主题按固定时刻逐帧渲染无损源图。
     public static class MotionPreview
     {
         private static string N(double value) { return value.ToString("0.######", CultureInfo.InvariantCulture); }
@@ -28,6 +28,7 @@ namespace CodexOpening
             bool audio = args.Length > 6 && args[6] == "audio";
             string folder = Path.Combine(Path.GetDirectoryName(output), Path.GetFileNameWithoutExtension(output) + "-recording");
             Directory.CreateDirectory(folder);
+            if (p.Mode == "dragon") return RenderCinema(p, args[1], output, folder, start, duration, rate, audio);
             int result = 0; var frames = new List<KeyValuePair<string, double>>();
             var app = new Application(); var window = new ReferenceBootWindow(p, true, true);
             window.FrameCaptured += delegate(byte[] bytes, double stamp)
@@ -63,6 +64,35 @@ namespace CodexOpening
                 finally { window.Close(); }
             };
             app.Run(window); return result;
+        }
+        private static int RenderCinema(Preferences p, string ffmpeg, string output, string folder, double start, double duration, int rate, bool audio)
+        {
+            int result = 0; var app = new Application(); var window = new ReferenceBootWindow(p, true);
+            window.Loaded += async delegate
+            {
+                try
+                {
+                    int count = (int)Math.Ceiling(duration * rate);
+                    for (int i = 0; i < count; i++)
+                    {
+                        string file = Path.Combine(folder, "lossless-" + i.ToString("00000") + ".png");
+                        await window.CaptureCinemaFrame(file, start + (double)i / rate, i == 0);
+                        if (i == 0) using (var bitmap = System.Drawing.Image.FromFile(file))
+                            if (bitmap.Width != 3840 || bitmap.Height != 2160) throw new InvalidOperationException("逐帧输出尺寸不符：" + bitmap.Width + "x" + bitmap.Height);
+                        if (i % 60 == 0) Console.WriteLine("无损逐帧渲染：" + i + "/" + count);
+                    }
+                    string command = "-hide_banner -loglevel error -y -framerate " + rate + " -i \"" + Path.Combine(folder,"lossless-%05d.png") + "\"";
+                    command += audio ? AudioArguments(p, new List<double> {1.2-start,5.2-start,9.6-start}, folder) : " -an";
+                    command += " -t " + N(duration) + " -c:v libx264 -preset medium -crf 14 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart \""+output+"\"";
+                    using (var process = Process.Start(new ProcessStartInfo(ffmpeg,command) { UseShellExecute=false,CreateNoWindow=true }))
+                    { await Task.Run(delegate { process.WaitForExit(); }); if(process.ExitCode!=0)throw new InvalidOperationException("逐帧视频编码失败。"); }
+                    File.WriteAllText(Path.Combine(folder,"recording.json"), new JavaScriptSerializer().Serialize(new {frames=count,width=3840,height=2160,rate=rate,seconds=duration,source="固定时刻无损 PNG，逐帧渲染",voiceStarts=new double[]{1.2,5.2,9.6}}));
+                    Console.WriteLine("4K 逐帧视频导出完成："+count+" 帧。");
+                }
+                catch(Exception e) { Console.Error.WriteLine("逐帧导出失败："+e.Message); result=1; }
+                finally { window.Close(); }
+            };
+            app.Run(window);return result;
         }
         private static string AudioArguments(Preferences p, List<double> starts, string folder)
         {

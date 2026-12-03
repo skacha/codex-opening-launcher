@@ -23,7 +23,7 @@ namespace CodexOpening
         private readonly WebView2 view = new WebView2();
         private readonly DisplayHandoff display;
         private readonly TaskCompletionSource<bool> ready = new TaskCompletionSource<bool>();
-        private readonly JavaScriptSerializer json = new JavaScriptSerializer();
+        private readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = 64 * 1024 * 1024 };
         private readonly Stopwatch elapsed = new Stopwatch();
         private readonly DispatcherTimer audioTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
         private MediaPlayer music;
@@ -64,7 +64,7 @@ namespace CodexOpening
             try
             {
                 // 网页缓存固定保存在 F 盘项目目录，避免新增 C 盘 WebView 配置目录。
-                string profile = Path.Combine(Program.Root, "artifacts", captureOnly ? recording ? "reference-webview-recording" : "reference-webview-capture" : "reference-webview-profile");
+                string profile = Path.Combine(Program.Root, "artifacts", captureOnly && preferences.Mode == "dragon" ? "cinema-capture-" + Process.GetCurrentProcess().ProcessName : captureOnly ? recording ? "reference-webview-recording" : "reference-webview-capture" : "reference-webview-profile");
                 var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows");
                 var environment = await CoreWebView2Environment.CreateAsync(null, profile, options);
                 if (disposed) return;
@@ -222,6 +222,15 @@ namespace CodexOpening
         }
         public async Task StopRecording()
         { if (view.CoreWebView2 != null) await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.stopScreencast", "{}"); }
+        // 固定时刻逐帧输出，不经过实时 JPEG 抓帧，避免重复补帧与二次有损压缩。
+        public async Task CaptureCinemaFrame(string output, double seconds, bool initialize)
+        {
+            await ready.Task;
+            if (initialize) await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride", "{\"width\":1280,\"height\":720,\"deviceScaleFactor\":3,\"mobile\":false}");
+            await view.CoreWebView2.ExecuteScriptAsync("window.__CODEX_CAPTURE__.seek(0," + seconds.ToString(CultureInfo.InvariantCulture) + ");");
+            var shot = json.Deserialize<Dictionary<string, object>>(await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", "{\"format\":\"png\",\"fromSurface\":true,\"captureBeyondViewport\":true,\"optimizeForSpeed\":true}"));
+            File.WriteAllBytes(output, Convert.FromBase64String((string)shot["data"]));
+        }
         public static int Render(Preferences p, string output, int step, double seconds)
         {
             int result = 0; var app = new Application(); var window = new ReferenceBootWindow(p, true);
