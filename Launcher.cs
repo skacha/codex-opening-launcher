@@ -45,7 +45,7 @@ namespace CodexOpening
         }
         public void Normalize()
         {
-            if (Mode != "image" && Mode != "video" && Mode != "eva") Mode = "builtin";
+            if (Mode != "image" && Mode != "video" && Mode != "eva" && Mode != "dragon") Mode = "builtin";
             if (Fit != "contain") Fit = "cover";
             ImageSeconds = Clamp(ImageSeconds, 1, 120, 4);
             EvaSeconds = Clamp(EvaSeconds, 1, 120, 24);
@@ -123,7 +123,7 @@ namespace CodexOpening
             app.DispatcherUnhandledException += delegate(object sender, DispatcherUnhandledExceptionEventArgs e)
             {
                 Log("界面异常", e.Exception.GetType().Name);
-                if (!Preview && !args.Contains("--settings") && (p.Mode != "eva" || !p.ConfirmRequired || UserConfirmed)) Launch(p);
+                if (!Preview && !args.Contains("--settings") && ((p.Mode != "eva" && p.Mode != "dragon") || !p.ConfirmRequired || UserConfirmed)) Launch(p);
                 Outcome = "界面异常"; e.Handled = true; app.Shutdown(1);
             };
             try
@@ -139,17 +139,18 @@ namespace CodexOpening
                     {
                         if ((!p.Enabled || args.Contains("--no-animation")) && !Preview)
                         { Launch(p); Outcome = "动画关闭"; }
+                        else if (p.Mode == "dragon") app.Run(new DragonCinemaWindow(p));
                         else if (p.Mode == "eva") app.Run(new ReferenceBootWindow(p, false));
                         else app.Run(new SplashWindow(p));
                     }
                     finally { if (owns) mutex.ReleaseMutex(); }
                 }
-                return Outcome == "参考动画加载失败" || LaunchRequested && !LaunchSucceeded ? 1 : 0;
+                return Outcome == "参考动画加载失败" || p.Mode == "dragon" && (Outcome.Contains("失败") || Outcome.Contains("超时") || Outcome.Contains("不存在")) || LaunchRequested && !LaunchSucceeded ? 1 : 0;
             }
             catch (Exception e)
             {
                 Log("启动异常", e.GetType().Name);
-                if (!Preview && !args.Contains("--settings") && (p.Mode != "eva" || !p.ConfirmRequired || UserConfirmed)) Launch(p);
+                if (!Preview && !args.Contains("--settings") && ((p.Mode != "eva" && p.Mode != "dragon") || !p.ConfirmRequired || UserConfirmed)) Launch(p);
                 Outcome = "启动异常"; return 1;
             }
             finally { WriteReport(); }
@@ -219,7 +220,7 @@ namespace CodexOpening
         }
         private static int Render(Preferences p, string output)
         {
-            if (p.Mode == "eva") return ReferenceBootWindow.Render(p, output, Math.Max(0, Math.Min(6, (int)Math.Round(RenderProgress * 6))), RenderTime);
+            if (p.Mode == "eva" || p.Mode == "dragon") return ReferenceBootWindow.Render(p, output, Math.Max(0, Math.Min(6, (int)Math.Round(RenderProgress * 6))), RenderTime);
             var w = new SplashWindow(p); w.Width = 1280; w.Height = 720;
             var content = (FrameworkElement)w.Content;
             content.Measure(new Size(1280, 720)); content.Arrange(new Rect(0, 0, 1280, 720));
@@ -630,7 +631,7 @@ namespace CodexOpening
             panel.Children.Add(new TextBlock { Text = "CODEX STARTUP CONTROL", FontSize = 23, Margin = new Thickness(0, 0, 0, 10) });
             panel.Children.Add(new TextBlock { Text = "Changes apply to the next launch from the Codex startup shortcut.", TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 22) });
             enabled.IsChecked = p.Enabled; panel.Children.Add(enabled);
-            mode.ItemsSource = new[] { "Built-in", "Image", "Video", "Codex · Original sequence" }; mode.SelectedIndex = p.Mode == "eva" ? 3 : p.Mode == "image" ? 1 : p.Mode == "video" ? 2 : 0;
+            mode.ItemsSource = new[] { "Built-in", "Image", "Video", "Codex · Original sequence", "Codex · Dragon cinema" }; mode.SelectedIndex = p.Mode == "dragon" ? 4 : p.Mode == "eva" ? 3 : p.Mode == "image" ? 1 : p.Mode == "video" ? 2 : 0;
             Add(panel, "Startup content", mode);
             var row = new Grid(); row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             media.Text = p.MediaPath; media.Padding = new Thickness(7); row.Children.Add(media);
@@ -640,7 +641,8 @@ namespace CodexOpening
             mode.SelectionChanged += delegate { seconds.Text = (mode.SelectedIndex == 3 ? p.EvaSeconds : p.ImageSeconds).ToString(CultureInfo.CurrentCulture); };
             fade.Text = p.FadeSeconds.ToString(CultureInfo.CurrentCulture); Add(panel, "Exit fade (0-2 seconds)", fade);
             fit.ItemsSource = new[] { "Fill screen (crop)", "Fit screen (letterbox)" }; fit.SelectedIndex = p.Fit == "contain" ? 1 : 0; Add(panel, "Screen fit", fit);
-            volume.Value = p.Volume * 100; Add(panel, "Video volume (0-100)", volume);
+            volume.Value = p.Volume * 100; Add(panel, "Video / Dragon cinema master volume (0-100)", volume);
+            panel.Children.Add(new TextBlock { Text = "Dragon cinema includes mixed English voice and music. Use the master volume above.", Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
             bgmEnabled.IsChecked = p.BgmEnabled; bgmEnabled.Margin = new Thickness(0, 15, 0, 0); panel.Children.Add(bgmEnabled);
             bgmVolume.Value = p.BgmVolume * 100; Add(panel, "Boot music volume (default 38.5%)", bgmVolume);
             voiceEnabled.IsChecked = p.VoiceEnabled; voiceEnabled.Margin = new Thickness(0, 15, 0, 0); panel.Children.Add(voiceEnabled);
@@ -686,7 +688,7 @@ namespace CodexOpening
                 catch { status.Text = "Invalid media path. Please browse again."; return false; }
                 if (!File.Exists(mediaPath)) { status.Text = "Media file not found. Please browse again."; return false; }
             }
-            p.Enabled = enabled.IsChecked == true; p.Mode = mode.SelectedIndex == 3 ? "eva" : mode.SelectedIndex == 1 ? "image" : mode.SelectedIndex == 2 ? "video" : "builtin";
+            p.Enabled = enabled.IsChecked == true; p.Mode = mode.SelectedIndex == 4 ? "dragon" : mode.SelectedIndex == 3 ? "eva" : mode.SelectedIndex == 1 ? "image" : mode.SelectedIndex == 2 ? "video" : "builtin";
             p.MediaPath = mediaPath;
             if (p.Mode == "eva") p.EvaSeconds = duration; else p.ImageSeconds = duration;
             p.FadeSeconds = transition;

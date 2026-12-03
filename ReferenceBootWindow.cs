@@ -41,7 +41,7 @@ namespace CodexOpening
             Background = Brushes.Black; Content = view; view.DefaultBackgroundColor = System.Drawing.Color.Black;
             view.HorizontalAlignment = HorizontalAlignment.Center; view.VerticalAlignment = VerticalAlignment.Center;
             SizeChanged += delegate { FitReferenceViewport(); };
-            if (capture) { Width = 1264; Height = 800; Left = -32000; Top = -32000; ShowInTaskbar = false; }
+            if (capture) { Width = p.Mode == "dragon" ? 1280 : 1264; Height = p.Mode == "dragon" ? 720 : 800; Left = -32000; Top = -32000; ShowInTaskbar = false; }
             else if (Program.Windowed) { Width = 1106; Height = 700; WindowStartupLocation = WindowStartupLocation.CenterScreen; }
             else Topmost = true;
             SourceInitialized += delegate
@@ -113,9 +113,9 @@ namespace CodexOpening
                         }
                         catch (Exception error) { RecordingCompleted.TrySetException(error); }
                     };
-                    await core.CallDevToolsProtocolMethodAsync("Page.startScreencast", "{\"format\":\"jpeg\",\"quality\":92,\"maxWidth\":1100,\"maxHeight\":700,\"everyNthFrame\":1}");
+                    await core.CallDevToolsProtocolMethodAsync("Page.startScreencast", preferences.Mode == "dragon" ? "{\"format\":\"jpeg\",\"quality\":94,\"maxWidth\":1920,\"maxHeight\":1080,\"everyNthFrame\":1}" : "{\"format\":\"jpeg\",\"quality\":92,\"maxWidth\":1100,\"maxHeight\":700,\"everyNthFrame\":1}");
                 }
-                core.Navigate("https://codex-boot.local/reference-boot/index.html");
+                core.Navigate("https://codex-boot.local/" + (preferences.Mode == "dragon" ? "cinema-scene" : "reference-boot") + "/index.html");
                 if (await Task.WhenAny(ready.Task, Task.Delay(20000)) != ready.Task && !disposed) Fail("参考动画初始化超时");
             }
             catch (Exception e) { Program.Log("参考动画初始化失败", e.GetType().Name); Fail(e.GetType().Name); }
@@ -124,14 +124,15 @@ namespace CodexOpening
         {
             // 对齐截图的 1.58:1 档案底板；字体和容器一起等比缩放，保留原片边缘黑场。
             double availableHeight = ActualHeight * (!captureOnly && !Program.Windowed ? 1400.0 / 1430 : 1);
-            double scale = Math.Min(ActualWidth / 1264, availableHeight / 800);
+            double baseWidth = preferences.Mode == "dragon" ? 1280 : 1264, baseHeight = preferences.Mode == "dragon" ? 720 : 800;
+            double scale = Math.Min(ActualWidth / baseWidth, availableHeight / baseHeight);
             if (scale <= 0) return;
-            view.Width = 1264 * scale; view.Height = 800 * scale;
+            view.Width = baseWidth * scale; view.Height = baseHeight * scale;
             if (view.CoreWebView2 != null) view.ZoomFactor = scale;
         }
         private void Message(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
-            if (disposed || e.Source != "https://codex-boot.local/reference-boot/index.html") return;
+            if (disposed || e.Source != "https://codex-boot.local/" + (preferences.Mode == "dragon" ? "cinema-scene" : "reference-boot") + "/index.html") return;
             try
             {
                 var message = json.Deserialize<Dictionary<string, object>>(e.WebMessageAsJson);

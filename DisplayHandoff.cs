@@ -141,7 +141,8 @@ namespace CodexOpening
             if (obj != 0 || child != 0 || window == IntPtr.Zero || !IsCodex(window)) return;
             if (!handedOff) Hide(window);
         }
-        public bool TryEnter()
+        public IntPtr MainWindow { get; private set; }
+        public bool TryEnter(bool activate = true)
         {
             var windows = new List<IntPtr>();
             EnumWindows(delegate(IntPtr w, IntPtr v) { if (IsCodex(w)) windows.Add(w); return true; }, IntPtr.Zero);
@@ -160,7 +161,8 @@ namespace CodexOpening
             }
             SameMonitor = true;
             foreach (IntPtr window in windows) if (!IsWindowVisible(window) || Info(MonitorFromWindow(window, 2)).Device != monitor.Device) SameMonitor = false;
-            if (SameMonitor) SetForegroundWindow(windows[0]);
+            MainWindow = windows[0];
+            if (SameMonitor && activate) SetForegroundWindow(windows[0]);
             return SameMonitor;
         }
         public void Dispose()

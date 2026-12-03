@@ -1,5 +1,13 @@
 # 第三方来源与许可
 
+## Dragon Codex Boot 参考
+
+- 参考仓库：https://github.com/yushua0808-cpu/dragon-codex-boot
+- 查阅提交：`c63a203e5857e85fb3c8a9891eddb570e7a27b54`。
+- 参考其视频屏幕关键帧、DWM 实时缩略图交接思路及对应 API 使用；代码许可 MIT，副本保存为 `assets/cinema/UPSTREAM-LICENSE.txt`。
+- 用户明确选择重新制作画面。最终 `assets/cinema/startup.mp4` 是本项目 `assets/cinema-scene/` 自行编写的空间动画导出，不包含参考仓库的视频、视频帧或原音轨。参考视频只保存在 Git 忽略的本机研究目录。
+- 新环境背景由内置 imagegen 生成；人物沿用本项目已有用户参考衍生素材。配乐与三段英文机械语音来自本项目已有合成素材。生成提示词、素材路径、验证和回滚见 `docs/原创龙娘空间启动.md`。
+
 ## DSH 原版开场界面
 
 - 项目：[6shenhonghong9/dsh-startup-screen](https://github.com/6shenhonghong9/dsh-startup-screen)

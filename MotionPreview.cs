@@ -20,7 +20,7 @@ namespace CodexOpening
         {
             Program.Root = Path.GetFullPath(args[0]); Program.Preview = true;
             Program.ConfigPath = Path.Combine(Program.Root, "settings.json");
-            var p = Program.Load(); p.Mode = "eva";
+            var p = Program.Load(); p.Mode = args.Length > 7 && args[7] == "dragon" ? "dragon" : "eva";
             string output = Path.GetFullPath(args[2]);
             double start = args.Length > 3 ? Double.Parse(args[3], CultureInfo.InvariantCulture) : 0;
             double duration = args.Length > 4 ? Double.Parse(args[4], CultureInfo.InvariantCulture) : 6;
@@ -56,8 +56,8 @@ namespace CodexOpening
                     command += " -ss " + N(start) + " -t " + N(duration) + " -vf scale=trunc(iw/2)*2:trunc(ih/2)*2,tpad=stop_mode=clone:stop_duration=3 -r " + rate + " -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart \"" + output + "\"";
                     var process = new ProcessStartInfo(args[1], command) { UseShellExecute = false, CreateNoWindow = true };
                     using (var encoder = Process.Start(process)) { await Task.Run(delegate { encoder.WaitForExit(); }); if (encoder.ExitCode != 0) throw new InvalidOperationException("视频编码失败。"); }
-                    File.WriteAllText(Path.Combine(folder,"recording.json"),new JavaScriptSerializer().Serialize(new { frames = frames.Count, seconds = frames[frames.Count-1].Value, voiceStarts = window.RecordedVoiceStarts, renderer = "upstream HTML/CSS / WebView2" }));
-                    Console.WriteLine("原版运行时录制完成：" + frames.Count + " 帧；" + (audio ? "包含六段英文语音和配乐。" : "无音轨。"));
+                    File.WriteAllText(Path.Combine(folder,"recording.json"),new JavaScriptSerializer().Serialize(new { frames = frames.Count, seconds = frames[frames.Count-1].Value, voiceStarts = window.RecordedVoiceStarts, renderer = p.Mode == "dragon" ? "原创空间动效 / WebView2" : "upstream HTML/CSS / WebView2" }));
+                    Console.WriteLine("动效运行时录制完成：" + frames.Count + " 帧；" + (audio ? p.Mode == "dragon" ? "包含三段英文语音和原创配乐。" : "包含六段英文语音和配乐。" : "无音轨。"));
                 }
                 catch (Exception e) { Console.Error.WriteLine("录制失败：" + e.GetType().Name + " / " + e.Message); result = 1; }
                 finally { window.Close(); }
@@ -66,6 +66,21 @@ namespace CodexOpening
         }
         private static string AudioArguments(Preferences p, List<double> starts, string folder)
         {
+            if (p.Mode == "dragon")
+            {
+                if (starts.Count != 3) throw new InvalidOperationException("原创动画的三段语音起点不完整。");
+                string cmd = " -stream_loop -1 -i \"" + Path.Combine(Program.Root,"assets","eva-terminal.wav") + "\"";
+                string filter = "", cinemaDuck = "0"; int[] cues = { 1, 4, 5 }; double[] lengths = { 2.414, 4.085, 4.143 };
+                for (int i=0;i<3;i++)
+                {
+                    cmd += " -i \"" + Path.Combine(Program.Root,"assets","reference-voice","cue-"+cues[i]+".wav") + "\"";
+                    cinemaDuck += "+between(t,"+N(starts[i])+","+N(starts[i]+lengths[i])+")";
+                    filter += "["+(i+2)+":a]volume=1,adelay="+(int)Math.Round(starts[i]*1000)+":all=1[v"+i+"];";
+                }
+                filter += "[1:a]volume='0.385*if(gt("+cinemaDuck+",0),0.1,1)*min(1,t/0.65)':eval=frame[bgm];[bgm][v0][v1][v2]amix=inputs=4:duration=longest:normalize=0,afade=t=out:st=13.8:d=0.6[audio]";
+                string f = Path.Combine(folder,"cinema-audio-filter.txt"); File.WriteAllText(f,filter);
+                return cmd+" -filter_complex_script \""+f+"\" -map 0:v -map [audio] -c:a aac -b:a 192k";
+            }
             var json = new JavaScriptSerializer();
             IList metrics = (IList)json.Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(Program.Root,"assets","reference-voice","台词.json")))["Metrics"];
             bool spoken = p.VoiceEnabled && p.VoiceVolume > 0 && p.EvaSeconds >= 15;
