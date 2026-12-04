@@ -2,11 +2,6 @@ param([string]$Ffmpeg='D:\M3u8Downloader_H\ffmpeg.exe', [string]$Python='F:\Code
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Speech
 if (-not ('VoiceProcessor' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'VoiceProcessor.cs') }
-if (-not ('SpeechWordTiming' -as [type])) {
-    $speechReferences=@('System.Speech')
-    if($PSVersionTable.PSVersion.Major -ge 6) { $speechReferences+=@('System.Collections','System.Threading') }
-    Add-Type -Path (Join-Path $PSScriptRoot 'SpeechWordTiming.cs') -ReferencedAssemblies $speechReferences
-}
 $folder=Join-Path $PSScriptRoot 'artifacts\cinema-narration'
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
 $texts=@('Welcome to Codex. Initializing systems.','Systems synchronized.','All systems are online and at your service.')
@@ -17,39 +12,34 @@ try {
     $synth.SelectVoice('Microsoft Zira Desktop');$synth.Rate=0;$synth.Volume=100
     for($i=0;$i -lt 3;$i++) {
         $raw=Join-Path $folder "raw-$i.wav";$cue=Join-Path $folder "cue-$i.wav"
-        $synth.SetOutputToWaveFile($raw);$words=[SpeechWordTiming]::Speak($synth,$texts[$i]);$synth.SetOutputToNull()
-        $m=[VoiceProcessor]::Process($raw,$cue)
         if($i -eq 2) {
-            # 第 296 帧出现第一束扩散光波；补偿机械处理的时长变化后对齐 and。
+            # 两个完整短句独立合成，禁止再用单词事件时间切开已发声的波形。
+            $parts=@('All systems are online.','And at your service.')
+            for($part=0;$part -lt 2;$part++) {
+                $partRaw=Join-Path $folder "final-part-$part-raw.wav"
+                $partCue=Join-Path $folder "final-part-$part.wav"
+                $synth.SetOutputToWaveFile($partRaw);$synth.Speak($parts[$part]);$synth.SetOutputToNull()
+                [void][VoiceProcessor]::Process($partRaw,$partCue)
+            }
+            $joinJson=& $Python (Join-Path $PSScriptRoot 'join-cinema-phrases.py') $folder
+            if($LASTEXITCODE -ne 0) {throw '完整短句拼接失败。'}
+            $joined=$joinJson | ConvertFrom-Json
+            $m=[pscustomobject]@{Seconds=$joined.Seconds;OutputPeak=$joined.Peak}
             $targetFrame=296;$targetSeconds=$targetFrame/24.0
-            $phrasePosition=$texts[$i].IndexOf('and at your service',[StringComparison]::Ordinal)
-            $mark=$words | Where-Object CharacterPosition -eq $phrasePosition | Select-Object -First 1
-            if(-not $mark -or $m.SourceSeconds -le 0) { throw '没有找到末句 and 的有效语音边界。' }
-            $scale=$m.Seconds/$m.SourceSeconds
-            $andOffset=$mark.Seconds*$scale
-            # 在单词边界插入 0.4 秒静音，只提前前半句，后半句继续对齐光波。
-            $pauseSeconds=0.4
-            $pauseAt=$andOffset
-            $pauseEndFade=[Math]::Max(0,$pauseAt-0.005)
-            $culture=[Globalization.CultureInfo]::InvariantCulture
-            $cut=$pauseAt.ToString('0.000000000',$culture)
-            $fade=$pauseEndFade.ToString('0.000000000',$culture)
-            $paused=Join-Path $folder 'cue-2-paused.wav'
-            $pauseFilter="[0:a]asplit=2[a][b];[a]atrim=end=$cut,asetpts=PTS-STARTPTS,afade=t=out:st=${fade}:d=0.005[first];anullsrc=r=48000:cl=stereo,atrim=duration=0.4,asetpts=PTS-STARTPTS[pause];[b]atrim=start=$cut,asetpts=PTS-STARTPTS,afade=t=in:d=0.005[last];[first][pause][last]concat=n=3:v=0:a=1[audio]"
-            & $Ffmpeg -hide_banner -loglevel error -y -i $cue -filter_complex $pauseFilter -map '[audio]' -ar 48000 -ac 2 -c:a pcm_s16le $paused
-            if($LASTEXITCODE -ne 0) {throw '末句停顿生成失败。'}
-            Copy-Item -LiteralPath $paused -Destination $cue -Force
-            $andOffset+=$pauseSeconds
-            $m.Seconds+=$pauseSeconds
+            $andOffset=$joined.AndOffset
+            $pauseSeconds=$joined.PauseSeconds
             $starts[$i]=[Math]::Round(($targetSeconds-$andOffset)*1000)/1000
             if($starts[$i] -lt $starts[1]+$metrics[1].Seconds+.2) {throw '末句对齐后与同步播报重叠。'}
             $actual=$starts[$i]+$andOffset
             if([Math]::Abs($actual-$targetSeconds) -gt 1/24.0) {throw 'and 与光波的对齐误差超过一帧。'}
-            [pscustomobject]@{TargetFrame=$targetFrame;TargetSeconds=$targetSeconds;AndOffset=$andOffset;CueStart=$starts[$i];PauseSeconds=$pauseSeconds;PauseStart=($starts[$i]+$pauseAt);ActualAndSeconds=$actual;ErrorMilliseconds=($actual-$targetSeconds)*1000;CueEnd=($starts[$i]+$m.Seconds)} | ConvertTo-Json | Set-Content (Join-Path $folder 'lightwave-alignment.json') -Encoding UTF8
+            [pscustomobject]@{TargetFrame=$targetFrame;TargetSeconds=$targetSeconds;AndOffset=$andOffset;CueStart=$starts[$i];PauseSeconds=$pauseSeconds;PauseStart=($starts[$i]+$joined.PauseStartOffset);ActualAndSeconds=$actual;ErrorMilliseconds=($actual-$targetSeconds)*1000;CueEnd=($starts[$i]+$m.Seconds)} | ConvertTo-Json | Set-Content (Join-Path $folder 'lightwave-alignment.json') -Encoding UTF8
+        } else {
+            $synth.SetOutputToWaveFile($raw);$synth.Speak($texts[$i]);$synth.SetOutputToNull()
+            $m=[VoiceProcessor]::Process($raw,$cue)
         }
         if($starts[$i]+$m.Seconds -gt 13.7) { throw '播报超出片尾渐出范围。' }
         $metrics+= [pscustomobject]@{Text=$texts[$i];Start=$starts[$i];Seconds=$m.Seconds;Peak=$m.OutputPeak}
-        if($i -eq 2) { $words | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $folder 'last-cue-words-raw.json') -Encoding UTF8; [pscustomobject]@{SourceSeconds=$m.SourceSeconds;ProcessedSeconds=($m.Seconds-$pauseSeconds);PauseSeconds=$pauseSeconds;CueSeconds=$m.Seconds} | ConvertTo-Json | Set-Content (Join-Path $folder 'last-cue-duration.json') -Encoding UTF8 }
+
     }
 } finally { $synth.Dispose() }
 $original=Join-Path $PSScriptRoot 'artifacts\upstream-4k\original-with-audio.mp4'
