@@ -27,15 +27,29 @@ try {
             if(-not $mark -or $m.SourceSeconds -le 0) { throw '没有找到末句 and 的有效语音边界。' }
             $scale=$m.Seconds/$m.SourceSeconds
             $andOffset=$mark.Seconds*$scale
+            # 在单词边界插入 0.4 秒静音，只提前前半句，后半句继续对齐光波。
+            $pauseSeconds=0.4
+            $pauseAt=$andOffset
+            $pauseEndFade=[Math]::Max(0,$pauseAt-0.005)
+            $culture=[Globalization.CultureInfo]::InvariantCulture
+            $cut=$pauseAt.ToString('0.000000000',$culture)
+            $fade=$pauseEndFade.ToString('0.000000000',$culture)
+            $paused=Join-Path $folder 'cue-2-paused.wav'
+            $pauseFilter="[0:a]asplit=2[a][b];[a]atrim=end=$cut,asetpts=PTS-STARTPTS,afade=t=out:st=${fade}:d=0.005[first];anullsrc=r=48000:cl=stereo,atrim=duration=0.4,asetpts=PTS-STARTPTS[pause];[b]atrim=start=$cut,asetpts=PTS-STARTPTS,afade=t=in:d=0.005[last];[first][pause][last]concat=n=3:v=0:a=1[audio]"
+            & $Ffmpeg -hide_banner -loglevel error -y -i $cue -filter_complex $pauseFilter -map '[audio]' -ar 48000 -ac 2 -c:a pcm_s16le $paused
+            if($LASTEXITCODE -ne 0) {throw '末句停顿生成失败。'}
+            Copy-Item -LiteralPath $paused -Destination $cue -Force
+            $andOffset+=$pauseSeconds
+            $m.Seconds+=$pauseSeconds
             $starts[$i]=[Math]::Round(($targetSeconds-$andOffset)*1000)/1000
             if($starts[$i] -lt $starts[1]+$metrics[1].Seconds+.2) {throw '末句对齐后与同步播报重叠。'}
             $actual=$starts[$i]+$andOffset
             if([Math]::Abs($actual-$targetSeconds) -gt 1/24.0) {throw 'and 与光波的对齐误差超过一帧。'}
-            [pscustomobject]@{TargetFrame=$targetFrame;TargetSeconds=$targetSeconds;AndOffset=$andOffset;CueStart=$starts[$i];ActualAndSeconds=$actual;ErrorMilliseconds=($actual-$targetSeconds)*1000;CueEnd=($starts[$i]+$m.Seconds)} | ConvertTo-Json | Set-Content (Join-Path $folder 'lightwave-alignment.json') -Encoding UTF8
+            [pscustomobject]@{TargetFrame=$targetFrame;TargetSeconds=$targetSeconds;AndOffset=$andOffset;CueStart=$starts[$i];PauseSeconds=$pauseSeconds;PauseStart=($starts[$i]+$pauseAt);ActualAndSeconds=$actual;ErrorMilliseconds=($actual-$targetSeconds)*1000;CueEnd=($starts[$i]+$m.Seconds)} | ConvertTo-Json | Set-Content (Join-Path $folder 'lightwave-alignment.json') -Encoding UTF8
         }
         if($starts[$i]+$m.Seconds -gt 13.7) { throw '播报超出片尾渐出范围。' }
         $metrics+= [pscustomobject]@{Text=$texts[$i];Start=$starts[$i];Seconds=$m.Seconds;Peak=$m.OutputPeak}
-        if($i -eq 2) { $words | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $folder 'last-cue-words-raw.json') -Encoding UTF8; [pscustomobject]@{SourceSeconds=$m.SourceSeconds;ProcessedSeconds=$m.Seconds} | ConvertTo-Json | Set-Content (Join-Path $folder 'last-cue-duration.json') -Encoding UTF8 }
+        if($i -eq 2) { $words | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $folder 'last-cue-words-raw.json') -Encoding UTF8; [pscustomobject]@{SourceSeconds=$m.SourceSeconds;ProcessedSeconds=($m.Seconds-$pauseSeconds);PauseSeconds=$pauseSeconds;CueSeconds=$m.Seconds} | ConvertTo-Json | Set-Content (Join-Path $folder 'last-cue-duration.json') -Encoding UTF8 }
     }
 } finally { $synth.Dispose() }
 $original=Join-Path $PSScriptRoot 'artifacts\upstream-4k\original-with-audio.mp4'
