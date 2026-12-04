@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Speech
 if (-not ('VoiceProcessor' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'VoiceProcessor.cs') }
 $folder=Join-Path $PSScriptRoot 'artifacts\cinema-narration'
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
-$texts=@('Codex. Initialization sequence engaged.','Neural link established.','Codex startup complete. Welcome to Codex.')
+$texts=@('Welcome to Codex. Initializing systems.','Systems synchronized.','All systems are online and at your service.')
 $starts=@(0.6,5.4,9.0)
 $synth=[System.Speech.Synthesis.SpeechSynthesizer]::new()
 $metrics=@()
