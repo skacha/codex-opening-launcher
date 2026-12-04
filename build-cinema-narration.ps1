@@ -1,4 +1,4 @@
-param([string]$Ffmpeg='D:\M3u8Downloader_H\ffmpeg.exe')
+param([string]$Ffmpeg='D:\M3u8Downloader_H\ffmpeg.exe', [string]$Python='F:\Codex\Tools\blender-4.5.9-windows-x64\4.5\python\bin\python.exe')
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Speech
 if (-not ('VoiceProcessor' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'VoiceProcessor.cs') }
@@ -19,9 +19,15 @@ try {
     }
 } finally { $synth.Dispose() }
 $original=Join-Path $PSScriptRoot 'artifacts\upstream-4k\original-with-audio.mp4'
-# 原声保留；人声侧链压低配乐，短攻击和缓释放避免生硬切换音量。
-$filter='[1:a]afade=t=in:d=0.025,adelay=600:all=1[v0];[2:a]afade=t=in:d=0.025,adelay=5400:all=1[v1];[3:a]afade=t=in:d=0.025,adelay=9600:all=1[v2];[v0][v1][v2]amix=inputs=3:duration=longest:normalize=0,apad,atrim=duration=14.1,asplit=2[side][voice];[0:a][side]sidechaincompress=threshold=0.025:ratio=4:attack=25:release=500[duck];[duck][voice]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-14:TP=-1:LRA=9,aresample=48000,afade=t=out:st=13.7:d=0.4,atrim=duration=14.1[audio]'
-& $Ffmpeg -hide_banner -loglevel error -y -i $original -i (Join-Path $folder 'cue-0.wav') -i (Join-Path $folder 'cue-1.wav') -i (Join-Path $folder 'cue-2.wav') -filter_complex $filter -map '[audio]' -c:a pcm_s16le -ac 2 (Join-Path $folder 'soundtrack.wav')
-if($LASTEXITCODE -ne 0) { throw '人声混音失败。' }
+# 原配乐不做侧链、归一化或额外淡出；只处理独立人声。
+$backup=Join-Path $folder 'soundtrack-before-narration.wav'
+if(Test-Path $backup) { $original=$backup }
+& $Ffmpeg -hide_banner -loglevel error -y -i $original -map 0:a:0 -ar 48000 -ac 2 -c:a pcm_s16le (Join-Path $folder 'original-unity.wav')
+if($LASTEXITCODE -ne 0) { throw '原声读取失败。' }
+$filter='[0:a]afade=t=in:d=0.025,adelay=600:all=1[v0];[1:a]afade=t=in:d=0.025,adelay=5400:all=1[v1];[2:a]afade=t=in:d=0.025,adelay=9600:all=1[v2];[v0][v1][v2]amix=inputs=3:duration=longest:normalize=0,apad,atrim=duration=14.1,aresample=48000,afade=t=out:st=13.7:d=0.4[audio]'
+& $Ffmpeg -hide_banner -loglevel error -y -i (Join-Path $folder 'cue-0.wav') -i (Join-Path $folder 'cue-1.wav') -i (Join-Path $folder 'cue-2.wav') -filter_complex $filter -map '[audio]' -c:a pcm_s16le -ac 2 (Join-Path $folder 'narration-only.wav')
+if($LASTEXITCODE -ne 0) { throw '独立人声生成失败。' }
+& $Python (Join-Path $PSScriptRoot 'mix-cinema-voice.py') $folder
+if($LASTEXITCODE -ne 0) { throw '原声单位增益混音失败。' }
 $metrics | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $folder '播报方案.json') -Encoding UTF8
 Write-Output '三句英文机械人声和原声混音已生成。'
