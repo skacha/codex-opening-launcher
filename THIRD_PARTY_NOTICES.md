@@ -19,10 +19,14 @@
 
 - 来源：https://github.com/yushua0808-cpu/dragon-codex-boot ，固定提交 `c63a203e5857e85fb3c8a9891eddb570e7a27b54`，文件 `media/startup.mp4`。
 - 原文件 SHA-256：`A322C9947E6486C887CDC0BA913BBE57476B230ABF45D85D95D86BCE3898CFCD`。
-- 当前本机默认播放该完整动画，原视频码流不变。原音轨保留，作响度和首尾淡入淡出处理；未混入此前自制版本的语音或配乐。
+- 当前本机默认播放该完整动画的本地 4K 超分辨率增强版，使用 Real-ESRGAN 的动画模型；保留原运镜、时序及内容。原音轨保留，作响度和首尾淡入淡出处理；未混入此前自制版本的语音或配乐。
 - 原仓库软件代码为 MIT，副本保留于 `assets/cinema/UPSTREAM-LICENSE.txt`。媒体独立说明完整保留于 `assets/cinema/UPSTREAM-MEDIA-NOTICE.md`；代码 MIT 不自动授权媒体、角色或标志。
 - 原视频及本机处理副本位于忽略目录，不作为本项目 MIT 媒体提交或再发布。导入脚本从固定上游地址获取并校验；本机使用由用户指定。
 - 先前自制三维场景、平面动画、合成语音和配乐保留为历史实现，相关记录见 `docs/原创龙娘空间启动.md` 和 `docs/平面原画与无畸变验证.md`，已退出默认动画播放路径。
+## Real-ESRGAN 清晰度增强
+
+当前 4K 增强使用 [Real-ESRGAN 官方动画模型](https://github.com/xinntao/Real-ESRGAN/blob/master/docs/anime_video_model.md)。工具在本机离线运行，不随本仓库分发；项目代码按其 [BSD 3-Clause 许可](https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE) 提供。工具和模型的许可不替代被处理视频的媒体许可。参数与工具校验记录见 `docs/原片4K清晰增强.md`。
+
 ## DSH 原版开场界面
 
 - 项目：[6shenhonghong9/dsh-startup-screen](https://github.com/6shenhonghong9/dsh-startup-screen)
