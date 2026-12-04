@@ -5,8 +5,8 @@
 - 白色 Blossom 取自 [OpenAI 官方品牌页](https://openai.com/brand/) 的 SVG，保存提取后的单个核心路径为 `assets/cinema-webgl/chatgpt-blossom.svg`；紫白底板、光环与画面光标由本项目自行绘制。核心路径未变形，来源和使用位置见 `docs/副屏修复与轻屈膝启动.md`。
 - OpenAI / ChatGPT 标识属于 OpenAI。本项目是个人启动画面，不表示官方提供或认可；本项目代码许可不等于该标识的权利许可。
 - 最新轻屈膝彩色立绘与配套深度图由内置 imagegen 编辑生成，最终提示词见上述说明；未采用高抬膝中间图。
-- 当前成片使用内置 imagegen 清理细节后的 `assets/dragon/dragon-clean-colored-v4.png`，实际尺寸为 1024×1536。完整编辑提示词与当时的透明边缘处理见 `docs/成片播放与清晰度修复.md`；该文中的浮雕和深度图方案已停用。
-- 最终平面版仅使用上述完整彩色 PNG，已停止深度图和三维重建的使用，没有把研究阶段下载的 VRM 模型或三维工具放入发行内容。最终构图与验证见 `docs/平面原画与无畸变验证.md`。
+- 历史自制成片使用内置 imagegen 清理细节后的 `assets/dragon/dragon-clean-colored-v4.png`，实际尺寸为 1024×1536。完整编辑提示词与当时的透明边缘处理见 `docs/成片播放与清晰度修复.md`；该文中的浮雕和深度图方案已停用。
+- 历史平面版仅使用上述完整彩色 PNG，已停止深度图和三维重建的使用，没有把研究阶段下载的 VRM 模型或三维工具放入发行内容。最终构图与验证见 `docs/平面原画与无畸变验证.md`。
 
 ## three.js 三维场景
 
@@ -15,15 +15,14 @@
 - 代码许可 MIT，完整副本为 `assets/vendor/three/LICENSE`。保留原有版权与注释。
 - 本项目自行编写舞台、相机路径与平面人物构图。早期角色深度浮雕已停用，研究过的第三方角色模型未加入当前动画；深度图的历史说明见 `docs/三维环绕与彩色角色.md`。
 
-## Dragon Codex Boot 参考
+## Dragon Codex Boot 原版动画
 
-- 参考仓库：https://github.com/yushua0808-cpu/dragon-codex-boot
-- 查阅提交：`c63a203e5857e85fb3c8a9891eddb570e7a27b54`。
-- 参考其视频屏幕关键帧、DWM 实时缩略图交接思路及对应 API 使用；代码许可 MIT，副本保存为 `assets/cinema/UPSTREAM-LICENSE.txt`。
-- 用户明确选择重新制作画面。最终 `assets/cinema/startup.mp4` 是本项目 `assets/cinema-webgl/` 自行编写的三维场景导出，旧二维源文件在 `assets/cinema-scene/`，不包含参考仓库的视频、视频帧或原音轨。参考视频只保存在 Git 忽略的本机研究目录。
-- 新环境背景由内置 imagegen 生成；人物沿用本项目已有用户参考衍生素材。配乐与三段英文机械语音来自本项目已有合成素材。生成提示词、素材路径、验证和回滚见 `docs/原创龙娘空间启动.md`。
-- 最新光脚悬浮立绘及配套深度图由内置 imagegen 编辑生成；新配乐由本项目 `GrandScoreSynth.cs` 程序合成，未复制参考视频音轨或现成影视旋律。生成提示词与最终路径见 `docs/自动播放悬浮光脚与配乐.md`。
-
+- 来源：https://github.com/yushua0808-cpu/dragon-codex-boot ，固定提交 `c63a203e5857e85fb3c8a9891eddb570e7a27b54`，文件 `media/startup.mp4`。
+- 原文件 SHA-256：`A322C9947E6486C887CDC0BA913BBE57476B230ABF45D85D95D86BCE3898CFCD`。
+- 当前本机默认播放该完整动画，原视频码流不变。原音轨保留，作响度和首尾淡入淡出处理；未混入此前自制版本的语音或配乐。
+- 原仓库软件代码为 MIT，副本保留于 `assets/cinema/UPSTREAM-LICENSE.txt`。媒体独立说明完整保留于 `assets/cinema/UPSTREAM-MEDIA-NOTICE.md`；代码 MIT 不自动授权媒体、角色或标志。
+- 原视频及本机处理副本位于忽略目录，不作为本项目 MIT 媒体提交或再发布。导入脚本从固定上游地址获取并校验；本机使用由用户指定。
+- 先前自制三维场景、平面动画、合成语音和配乐保留为历史实现，相关记录见 `docs/原创龙娘空间启动.md` 和 `docs/平面原画与无畸变验证.md`，已退出默认动画播放路径。
 ## DSH 原版开场界面
 
 - 项目：[6shenhonghong9/dsh-startup-screen](https://github.com/6shenhonghong9/dsh-startup-screen)

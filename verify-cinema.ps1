@@ -4,10 +4,10 @@ $result = Get-Content -LiteralPath $Report -Raw | ConvertFrom-Json
 $visual = $result.visualStatistics
 if ($result.outcome -notin @('龙娘动画播完','龙娘同屏接入完成')) { throw ('成片未完整结束：' + $result.outcome) }
 if ($visual.renderer -notlike 'Chromium video*' -or $visual.softwareComposition) { throw '没有使用新的成片播放路径。' }
-if (-not $visual.autoStarted -or -not $visual.firstFrameShown -or $visual.videoWidth -ne 3840 -or $visual.videoHeight -ne 2160) { throw '自动播放、首帧或成片尺寸不符。' }
+if (-not $visual.autoStarted -or -not $visual.firstFrameShown -or $visual.videoWidth -ne 1920 -or $visual.videoHeight -ne 1080) { throw '自动播放、首帧或原版成片尺寸不符。' }
 if (-not $visual.windowed -and -not $visual.splashFullscreen) { throw '启动视频没有覆盖整块显示器。' }
 if (-not $visual.audioOpened -or -not $visual.audioProgressed -or $visual.audioFallback) { throw '独立音轨没有正常推进。' }
-if ($visual.videoMetrics.totalVideoFrames -lt 700 -or $visual.videoMetrics.callbackFps -lt 45) { throw '没有完成足够视频帧，或视频呈现回调明显偏慢。' }
+if ($visual.videoMetrics.totalVideoFrames -lt 330 -or $visual.videoMetrics.callbackFps -lt 21) { throw '没有完成原版 24 fps 的足够视频帧，或视频呈现回调明显偏慢。' }
 if ($visual.uiCadence.p95FrameMs -gt 50) { throw '界面合成存在持续停顿。' }
 if ($result.preview) {
     if ($result.launchRequested) { throw '预览不应启动应用。' }

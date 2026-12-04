@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 namespace CodexOpening
 {
-    // 原创龙娘空间视频与真实窗口交接；DWM 思路参考 Dragon Codex Boot，保留代码许可。
+    // 龙娘原版视频与真实窗口交接；媒体和代码分别保留来源说明。
     public sealed class DragonCinemaWindow : Window
     {
         [StructLayout(LayoutKind.Sequential)] private struct PixelRect { public int Left, Top, Right, Bottom; }
@@ -78,7 +78,7 @@ namespace CodexOpening
             media = new CinemaVideo(legacyPlayer) {Opacity=0,Volume=p.Volume};
             grid.Children.Add(media);
             gate = new Grid { Background = new SolidColorBrush(Color.FromRgb(248, 246, 252)) };
-            string poster=Path.Combine(Program.Root,"assets","cinema","poster.png");
+            string poster=Path.Combine(Program.Root,"assets","upstream-cinema","poster.png");
             if(File.Exists(poster))gate.Background=new ImageBrush(new BitmapImage(new Uri(poster))) { Stretch=Stretch.Uniform };
             var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin=new Thickness(0,0,0,65) };
             var start = new Button { Content = "START CODEX", FontSize = 16, Padding = new Thickness(32, 14, 32, 14), Margin = new Thickness(0, 32, 0, 12), Background = new SolidColorBrush(Color.FromRgb(219, 210, 238)), HorizontalAlignment = HorizontalAlignment.Center };
@@ -103,9 +103,9 @@ namespace CodexOpening
             Loaded += delegate
             {
                 PositionWindow();
-                string path = Path.Combine(Program.Root, "assets", "cinema", "startup.mp4");
+                string path = Path.Combine(Program.Root, "assets", "upstream-cinema", "startup.mp4");
                 if (!File.Exists(path)) { Fail("龙娘素材不存在"); return; }
-                string wave=Path.Combine(Program.Root,"assets","cinema","soundtrack.wav");
+                string wave=Path.Combine(Program.Root,"assets","upstream-cinema","soundtrack.wav");
                 if(File.Exists(wave))
                 {
                     soundtrack=new MediaPlayer { Volume=p.Volume, IsMuted=false };

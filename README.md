@@ -2,39 +2,26 @@
 
 Windows 本地启动器：自动播放开场，再在同一显示器进入最大化的 Codex。支持任务栏入口、英文机械语音、BGM、图片和视频，旧档案主题仍可保留授权交互。
 
-## 当前分支：原创龙娘空间版
+## 当前分支：原仓库动画接入
 
-最新版本按用户要求使用完整平面原画，人物只平移、等比缩放与轻微悬浮；取消人物透视转面、深度浮雕、骨骼和局部形变。舞台、环轨和面板继续环绕，保留紫白 ChatGPT 图标自动按压、英文机械语音及配乐渐入渐出。整段预先合成为 MP4，启动时只播放视频并衔接真实窗口。[平面构图、逐帧检查与验证](docs/平面原画与无畸变验证.md)。
+当前任务栏启动入口直接播放 [Dragon Codex Boot](https://github.com/yushua0808-cpu/dragon-codex-boot) 随附的完整动画：1920×1080、24 fps、约 14.1 秒。视频码流原样复制，角色、运镜、转场及画面内容均沿用原版。此前自制的空间动画保留为历史素材，已退出默认播放路径。
 
-人物以独立的屏幕空间图片显示，`object-fit: contain` 保持原图比例，前后阶段始终使用同一张彩色光脚立绘。`character-frame.js` 用同一个缩放量计算宽高，并约束整个人物留在画面内。舞台由 three.js 离线渲染，人物不进入舞台的透视容器。旧浮雕与三维重建试做已停用。
+原视频已有完整音轨，当前保留原声，并调整响度至 -14 LUFS 目标、限制峰值，开头 0.5 秒渐入、结尾 1.2 秒渐出。未叠加旧版机械语音和合成配乐。原生播放器播放配套 PCM，失败时回退 MP4 内相同内容的 AAC 音轨；沿用本进程音频会话诊断，不改变系统总音量。
 
-`feat/dragon-cinema` 参照 [Dragon Codex Boot](https://github.com/yushua0808-cpu/dragon-codex-boot) 的空间演出与屏幕展开衔接，重新制作本项目自己的画面：白紫观测空间、角色出场、悬浮面板、环轨、角色退场与工作区展开。没有沿用上游视频或原音轨。
+启动视频覆盖目标显示器完整范围并保持比例。收到视频实际结束事件后才启动 Codex；Codex 在同屏按工作区最大化，等待末帧期间不重播。Esc 跳过，Alt+F4 取消。预览不启动或移动 Codex。
 
-当前动画源代码为 `assets/cinema-webgl/`，视频为 `assets/cinema/startup.mp4`：按 60Hz 固定时刻逐帧输出 864 张 3840×2160 PNG，再编码为 4K/60fps 有声视频。每一帧导出前检查浏览器中人物实际宽高比和画面边界；发现异常即中止，不会继续导出失真的画面。原画实际为 1024×1536，4K 指成片画幅。
-
-开头使用视频同源封面，自动开始后一直保留到视频首帧开始推进，再交叉淡出。角色保留彩色光脚悬浮姿态，双脚自然放松下垂并保持轻微高低差，整体缓慢浮沉。已移除背景星点，避免干扰轮廓和观感。播放器使用 Chromium 视频路径，旧 WPF 软件路径仅供诊断。
-
-启动视频覆盖目标显示器的完整范围，包含任务栏区域；保持画面比例。视频实际播放结束后，Codex 在同一显示器按系统工作区最大化，保留任务栏空间。真实客户区按原尺寸映射到整屏遮罩，在约 0.3 秒交接后关闭遮罩。[全屏播放与结束后最大化](docs/全屏播放与结束后最大化.md)。
-
-运行 `CodexOpening.exe` 后自动完整播放约 14.4 秒，无需点击开始；Esc 跳过，Alt+F4 关闭取消。收到视频实际结束事件后才提交应用启动请求；应用尚未就绪时保留视频末帧等待，不重播视频。确认同屏最大化与工作区对齐后，再衔接真实画面。预览模式不会启动或移动 Codex。原有档案版与通用图片、视频模式保留，可以在设置中切换。
-
-本机配置为 `Mode=dragon`、`ConfirmRequired=false`，主音量 100%，原任务栏入口继续有效。保留三段英文机械语音，新增原创管弦与合唱风格合成配乐；原生启动优先播放配套 PCM 音轨，失败回退视频原音轨，通过设置页的 **Video / Dragon cinema master volume** 调整总音量。设备诊断只修复本进程被静音或近零的会话，不改变系统总音量。[自动播放、光脚悬浮、声音与窗口验证](docs/自动播放悬浮光脚与配乐.md)。
+媒体按原仓库独立说明使用，不把其媒体视为 MIT 素材。本机安装文件位于 `assets/upstream-cinema/`，不提交这些媒体或提取封面。新环境可导入固定版本：
 
 ```powershell
-# 预览，不操作 Codex
+.\import-upstream-cinema.ps1 -Ffmpeg 'D:\Tools\ffmpeg.exe'
+.\build.ps1
 .\CodexOpening.exe --preview --windowed
-# 重新导出原创空间动画
-.\render-motion.ps1 -Dragon -Name astral-dragon -DurationSeconds 14.4 -FrameRate 60 -Audio
-Copy-Item artifacts\astral-dragon-preview.mp4 assets\cinema\startup.mp4
-Copy-Item artifacts\astral-dragon-preview-recording\soundtrack.wav assets\cinema\soundtrack.wav
-Copy-Item artifacts\astral-dragon-preview-recording\lossless-00000.png assets\cinema\poster.png
-# 播放后检查帧统计、音轨与正式接入
-.\verify-cinema.ps1 -Report artifacts\cinema-display2.report.json
-node assets/cinema-webgl/character-frame.test.mjs
+.\verify-cinema.ps1 -Report artifacts\upstream-display2.report.json
 ```
 
-[原创分镜、验证、素材提示词与绝对路径](docs/原创龙娘空间启动.md) · [预览视频](assets/cinema/startup.mp4)。以下为原档案版的说明，原分支 `feat/bilibili-codex-boot` 保留该版本。
+导入脚本校验上游视频 SHA-256，保留画面码流，只处理原音轨。已有本地原片可传 `-Source`。来源、绝对路径、验证与回滚见 [原版动画接入](docs/原版动画与声音接入.md)；[原媒体说明](assets/cinema/UPSTREAM-MEDIA-NOTICE.md) 随本地媒体保留。
 
+## 历史档案主题
 当前分支 `feat/bilibili-codex-boot` 已按用户提供的 [参考视频](https://www.bilibili.com/pt/video/BV1dppy6yEC9/) 与截图移植原版界面，使用 [6shenhonghong9/dsh-startup-screen](https://github.com/6shenhonghong9/dsh-startup-screen) 的网页绘制器，而非此前的 WPF 风格改编。保留原版布局、字体、逐字显现、标识组装、两步授权、核验圆环和色散揭幕，将品牌与标识替换为 Codex，并按用户提供的龙娘三视图替换对应配色。
 
 ![Codex 原版接入与龙娘配色](docs/previews/reference-request.png)
