@@ -9,3 +9,5 @@ Microsoft.Web.WebView2.*.dll
 WebView2Loader.dll
 MotionPreview.exe
 assets/upstream-cinema/
+__pycache__/
+*.py[cod]

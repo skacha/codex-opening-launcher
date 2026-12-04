@@ -11,6 +11,7 @@ public static class VoiceProcessor
         public double OutputRms { get; set; }
         public double OutputPeak { get; set; }
         public double Seconds { get; set; }
+        public double SourceSeconds { get; set; }
         public bool Finite { get; set; }
     }
     public static Metrics Process(string input, string output)
@@ -65,6 +66,6 @@ public static class VoiceProcessor
                 }
             }
         }
-        return new Metrics { InputRms = Math.Sqrt(inputPower / source.Length), OutputRms = Math.Sqrt(outputPower / (count * 2)), OutputPeak = peak, Seconds = count / (double)rate, Finite = !Double.IsNaN(outputPower) && peak < 1 };
+        return new Metrics { InputRms = Math.Sqrt(inputPower / source.Length), OutputRms = Math.Sqrt(outputPower / (count * 2)), OutputPeak = peak, Seconds = count / (double)rate, SourceSeconds=source.Length/(double)rate, Finite = !Double.IsNaN(outputPower) && peak < 1 };
     }
 }
