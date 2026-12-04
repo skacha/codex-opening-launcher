@@ -19,6 +19,11 @@ namespace CodexOpening
         private readonly WebView2CompositionControl browser;
         private readonly JavaScriptSerializer json=new JavaScriptSerializer();
         private readonly Stopwatch snapshotAge=Stopwatch.StartNew();
+        private readonly Stopwatch startup=Stopwatch.StartNew();
+        private Task<CoreWebView2Environment> environmentTask;
+        private long environmentAtMs,controllerAtMs,decodedAtMs,presentedAtMs;
+        public bool HasPresentedFrame {get;private set;}
+        public object StartupTimings {get{return new{environmentAtMs,controllerAtMs,decodedAtMs,presentedAtMs};}}
         private Uri source;
         private bool initializing, ready, disposed, desiredPlay, running;
         private double volume=1, position, duration=14.4;
@@ -27,7 +32,7 @@ namespace CodexOpening
         public object Metrics {get;private set;}
         public string Failure {get;private set;}
         public string Backend {get{return legacy?"WPF MediaElement / 软件合成":"Chromium video / WebView2 组合呈现";}}
-        public event EventHandler MediaOpened, MediaEnded, MediaFailed;
+        public event EventHandler MediaOpened, MediaEnded, MediaFailed, FirstFramePresented;
         public CinemaVideo(bool useLegacy)
         {
             legacy=useLegacy;
@@ -41,6 +46,8 @@ namespace CodexOpening
             else
             {
                 browser=new WebView2CompositionControl {DefaultBackgroundColor=System.Drawing.Color.FromArgb(247,243,251)};
+                // 窗口构造及封面解码期间并行启动浏览器环境，减少可见等待。
+                environmentTask=CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Root,"artifacts","cinema-player-profile"),new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
                 Children.Add(browser);Loaded+=async delegate{await Initialize();};
             }
         }
@@ -59,8 +66,8 @@ namespace CodexOpening
             if(initializing||disposed||source==null)return;initializing=true;
             try
             {
-                var environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Root,"artifacts","cinema-player-profile"),new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"));
-                if(disposed)return;await browser.EnsureCoreWebView2Async(environment);if(disposed)return;
+                var environment=await environmentTask;environmentAtMs=startup.ElapsedMilliseconds;
+                if(disposed)return;await browser.EnsureCoreWebView2Async(environment);controllerAtMs=startup.ElapsedMilliseconds;if(disposed)return;
                 var core=browser.CoreWebView2;core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;core.Settings.AreHostObjectsAllowed=false;core.Settings.IsStatusBarEnabled=false;core.Settings.IsZoomControlEnabled=false;
                 core.SetVirtualHostNameToFolderMapping("codex-video.local",Path.Combine(Program.Root,"assets"),CoreWebView2HostResourceAccessKind.DenyCors);
                 core.NavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs e){if(!e.Uri.StartsWith("https://codex-video.local/",StringComparison.Ordinal))e.Cancel=true;};
@@ -83,9 +90,10 @@ namespace CodexOpening
                 if(m.ContainsKey("metrics"))Metrics=m["metrics"];
                 if(name=="ready")
                 {
-                    ready=true;NaturalVideoWidth=Convert.ToInt32(m["width"]);NaturalVideoHeight=Convert.ToInt32(m["height"]);duration=Convert.ToDouble(m["duration"]);
+                    decodedAtMs=startup.ElapsedMilliseconds;ready=true;NaturalVideoWidth=Convert.ToInt32(m["width"]);NaturalVideoHeight=Convert.ToInt32(m["height"]);duration=Convert.ToDouble(m["duration"]);
                     Send("volume",volume);Send(desiredPlay?"play":"pause",0);if(MediaOpened!=null)MediaOpened(this,EventArgs.Empty);
                 }
+                else if(name=="presented"){HasPresentedFrame=true;presentedAtMs=startup.ElapsedMilliseconds;if(FirstFramePresented!=null)FirstFramePresented(this,EventArgs.Empty);}
                 else if(name=="ended"){running=false;if(MediaEnded!=null)MediaEnded(this,EventArgs.Empty);}
                 else if(name=="failure")Fail(Convert.ToString(m["message"]));
             }
