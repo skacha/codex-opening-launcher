@@ -11,6 +11,8 @@ if ($ReuseTracking) { $arguments += '--reuse-tracking' }
 if ($LASTEXITCODE -ne 0) { throw '文字跟踪或重绘失败，原播放文件未替换。' }
 & $Python (Join-Path $PSScriptRoot 'repair-early-cinema.py')
 if ($LASTEXITCODE -ne 0) { throw '倾斜段文字修复失败，停止安装。' }
+& $Python (Join-Path $PSScriptRoot 'repair-cinema-footers.py')
+if ($LASTEXITCODE -ne 0) { throw '页脚锚点跟随修复失败，停止安装。' }
 & $Python (Join-Path $PSScriptRoot 'repair-final-transition.py') --refresh-baseline
 if ($LASTEXITCODE -ne 0) { throw '末尾界面稳定修复失败，停止安装。' }
 if (@(Get-ChildItem -LiteralPath (Join-Path $work 'text-repaired-frames') -Filter '*.png').Count -ne 338) { throw '文字修复帧数不完整。' }

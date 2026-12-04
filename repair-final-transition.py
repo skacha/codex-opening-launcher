@@ -46,7 +46,10 @@ def panel():
     d.ellipse((2283,1526,2357,1600),fill='#222838')
     d.line((2320,1580,2320,1547),fill='white',width=3)
     d.line((2307,1560,2320,1547,2333,1560),fill='white',width=3)
-    d.ellipse((546,1660,600,1714),fill='#c2c9df')
+    d.ellipse((535,1663,585,1713),fill='#c2c9df')
+    d.rounded_rectangle((1028,1701,1063,1731),radius=5,outline='#777c8a',width=2)
+    d.line((1036,1709,1042,1715,1036,1721),fill='#777c8a',width=2)
+    d.line((1046,1722,1055,1722),fill='#777c8a',width=2)
     d.line((2528,390,2528,426,2554,426,2554,400,2544,390,2528,390),fill='#454958',width=3)
     d.line((2544,390,2544,400,2554,400),fill='#454958',width=2)
     d.text((2520,523),'‹›',font=ImageFont.truetype(typography.MONO,33),fill='#454958')
@@ -69,6 +72,17 @@ def smooth_samples(t, values):
 
 def render(refresh_baseline=False):
     template=panel()
+    # 单独保留页脚的透明字形层，交叉转场只混合背景，字形始终只绘制一次。
+    footer=Image.new('RGBA',(W,H));words,_=typography.make_layer()
+    footer_rects=((505,1620,850,1755),(1000,1670,1250,1762),(2860,1670,3280,1762))
+    for x0,y0,x1,y1 in footer_rects:
+        footer.alpha_composite(Image.fromarray(words[y0:y1,x0:x1]),(x0,y0))
+    fd=ImageDraw.Draw(footer)
+    fd.ellipse((535,1663,585,1713),fill='#c2c9df')
+    fd.rounded_rectangle((1028,1701,1063,1731),radius=5,outline='#777c8a',width=2)
+    fd.line((1036,1709,1042,1715,1036,1721),fill='#777c8a',width=2)
+    fd.line((1046,1722,1055,1722),fill='#777c8a',width=2)
+    footer=np.array(footer)
     baseline=WORK/'final-transition-baseline';baseline.mkdir(exist_ok=True)
     for n in range(300,303):
         dest=baseline/f'{n+1:08d}.png'
@@ -123,7 +137,21 @@ def render(refresh_baseline=False):
             old=cv2.imread(str(baseline/f'{n+1:08d}.png'))
             if old is None:raise RuntimeError('无法读取过渡前的基准画面')
             blend=(n-299)/4
-            clean=old*(1-blend)+clean*blend
+            region=np.zeros((H,W),np.uint8)
+            for rect in footer_rects:
+                x0,y0,x1,y1=rect
+                pts=cv2.transform(np.float32([[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]]),mat)[0]
+                cv2.fillConvexPoly(region,np.int32(pts),255)
+            texts=cv2.warpAffine(footer,mat,(W,H),flags=cv2.INTER_CUBIC)
+            glyph=cv2.dilate(np.uint8(texts[:,:,3]>0)*255,np.ones((3,3),np.uint8))
+            old_ink=np.uint8((cv2.cvtColor(old,cv2.COLOR_BGR2GRAY)<211)&(region>0))*255
+            old_ink=cv2.dilate(old_ink,np.ones((5,5),np.uint8))
+            old=cv2.inpaint(old,old_ink,5,cv2.INPAINT_TELEA)
+            # 先清除新旧字形，再混合背景；避免实色补丁或半透明重字。
+            background=cv2.inpaint(np.uint8(clean),glyph,5,cv2.INPAINT_TELEA)
+            clean=old*(1-blend)+background*blend
+            opacity=texts[:,:,3:4].astype(np.float32)/255
+            clean=clean*(1-opacity)+texts[:,:,:3][:,:,::-1]*opacity
         cv2.imwrite(str(current_path),np.uint8(np.clip(clean,0,255)),[cv2.IMWRITE_PNG_COMPRESSION,2])
         report.append({'frame':n,'seconds':t,'sharedScale':scale,'center':[cx,cy]})
     cap.release()

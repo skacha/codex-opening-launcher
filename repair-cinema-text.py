@@ -208,27 +208,6 @@ def render(records,probe=False,start=0,end=338):
                 warped=cv2.warpPerspective(part,shift,(right-left,bottom-top),flags=cv2.INTER_CUBIC)
                 alpha=warped[:,:,3:4].astype(np.float32)/255
                 frame[top:bottom,left:right]=np.uint8(np.clip(clean*(1-alpha)+warped[:,:,:3][:,:,::-1]*alpha,0,255))
-            if index>=230:
-                # 页脚随面板外框变化，独立重排，避免原片放大时状态行漂移。
-                times=np.array([9.58,10,11,12.65,13,13.5,14.1])
-                bounds=np.array([[415,164,3370,1800],[422,164,3370,1800],[464,198,3312,1772],[472,203,3298,1769],[284,132,3529,1914],[0,0,3840,2160],[0,0,3840,2160]])
-                x0,y0,x1,y1=[int(np.interp(index/24,times,bounds[:,c])) for c in range(4)]
-                scale=(x1-x0)/2848
-                # 仅清除三个页脚文字区的深色字形，不用色块盖住原背景或边框。
-                footer_mask=np.zeros((H,W),np.uint8)
-                for a,b in [(.035,.17),(.16,.33),(.80,.99)]:
-                    # 主区状态行的清理范围避开输入框下边线和页脚分隔线。
-                    band=.11 if a<.1 else .055
-                    cv2.rectangle(footer_mask,(max(0,int(x0+a*(x1-x0))),max(0,int(y1-band*(y1-y0)))),(min(W-1,int(x0+b*(x1-x0))),min(H-1,y1-12)),255,-1)
-                footer_ink=np.uint8((cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)<200)&(footer_mask>0))*255
-                footer_ink=cv2.dilate(footer_ink,np.ones((5,5),np.uint8))
-                frame=cv2.inpaint(frame,footer_ink,5,cv2.INPAINT_TELEA)
-                im=Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB));draw=ImageDraw.Draw(im)
-                font=ImageFont.truetype(REGULAR,max(20,int(32*scale)));y=int(y1-.035*(y1-y0))
-                draw.text((int(x0+.055*(x1-x0)),int(y1-.055*(y1-y0))),'工作区',font=font,fill='#454958',anchor='lm')
-                draw.text((int(x0+.22*(x1-x0)),y),'终端',font=font,fill='#777c8a',anchor='lm')
-                draw.text((int(x1-95*scale),y),'本地 · 工作区就绪',font=font,fill='#777c8a',anchor='rm')
-                frame=cv2.cvtColor(np.array(im),cv2.COLOR_RGB2BGR)
         cv2.imwrite(str(output/f'{index+1:08d}.png'),frame,[cv2.IMWRITE_PNG_COMPRESSION,2])
     cap.release()
 

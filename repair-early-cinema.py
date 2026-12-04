@@ -29,6 +29,7 @@ CODE=['export const Boot = () => {','  return (','    <Workspace','      ready={
 def layers():
     im=Image.new('RGBA',(3840,2160));d=ImageDraw.Draw(im);mask=np.zeros((2160,3840),np.uint8)
     for rect,text,size,bold in LABELS:
+        if text in ('工作区','终端','本地 · 工作区就绪'):continue
         x0,y0,x1,y1=[v*2 for v in rect];font=ImageFont.truetype(BOLD if bold else REGULAR,size*2)
         b=d.textbbox((0,0),text,font=font);d.text((x0+8-b[0],(y0+y1-b[3]+b[1])/2-b[1]),text,font=font,fill='#3d414f' if not bold else '#202432')
         cv2.rectangle(mask,(x0,y0),(x1,y1),255,-1)
