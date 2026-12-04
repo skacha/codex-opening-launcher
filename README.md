@@ -6,7 +6,7 @@ Windows 本地启动器：自动播放开场，再在同一显示器进入最大
 
 当前任务栏启动入口播放 [Dragon Codex Boot](https://github.com/yushua0808-cpu/dragon-codex-boot) 随附动画的本地增强版，3840×2160、24 fps、约 14.1 秒。原片为 1080p；增强版改善线条和压缩噪声，角色、运镜、转场及时序沿用原版，不等于原生 4K 素材。末段界面的中文和代码另用真实字体重排并跟踪面板平面，不依赖超分辨率猜测字形。此前自制的空间动画保留为历史素材，已退出默认播放路径。
 
-原视频已有完整音轨，当前保留原声，并调整响度至 -14 LUFS 目标、限制峰值，开头 0.5 秒渐入、结尾 1.2 秒渐出。未叠加旧版机械语音和合成配乐。原生播放器播放配套 PCM，失败时回退 MP4 内相同内容的 AAC 音轨；沿用本进程音频会话诊断，不改变系统总音量。
+原视频已有完整音轨，当前保留原配乐和音效，叠加三句本机合成的英文机械播报，结尾为 “Workspace ready. Welcome to Codex.”。人声通过侧链压低配乐，停顿后恢复；保留首尾渐变并控制混音峰值。原生播放器播放配套 PCM，失败时回退 MP4 内相同内容的 AAC 音轨；不改变系统总音量。[时间安排、混音与回滚](docs/倾斜界面与英文播报.md)。
 
 启动视频覆盖目标显示器完整范围并保持比例。收到视频实际结束事件后才启动 Codex；Codex 在同屏按工作区最大化，等待末帧期间不重播。Esc 跳过，Alt+F4 取消。预览不启动或移动 Codex。
 
@@ -16,6 +16,7 @@ Windows 本地启动器：自动播放开场，再在同一显示器进入最大
 .\import-upstream-cinema.ps1 -Ffmpeg 'D:\Tools\ffmpeg.exe'
 .\enhance-cinema-4k.ps1 -Ffmpeg 'D:\Tools\ffmpeg.exe' -Upscaler 'F:\Tools\realesrgan-ncnn-vulkan.exe'
 .\repair-cinema-text.ps1 -Python 'F:\Tools\python.exe' -Ffmpeg 'D:\Tools\ffmpeg.exe'
+.\apply-cinema-narration.ps1 -Ffmpeg 'D:\Tools\ffmpeg.exe'
 .\build.ps1
 .\CodexOpening.exe --preview --windowed
 .\verify-cinema.ps1 -Report artifacts\upstream-display2.report.json
@@ -23,7 +24,7 @@ Windows 本地启动器：自动播放开场，再在同一显示器进入最大
 
 导入脚本校验上游视频 SHA-256，保留画面码流，只处理原音轨。已有本地原片可传 `-Source`。4K 增强工具、画面对比和验证见 [4K 清晰增强](docs/原片4K清晰增强.md)。来源、绝对路径、验证与回滚见 [原版动画接入](docs/原版动画与声音接入.md)；[原媒体说明](assets/cinema/UPSTREAM-MEDIA-NOTICE.md) 随本地媒体保留。
 
-当前稳定展示及放大阶段的界面文字使用真实字体重绘，制作依赖及修复范围见 [视频界面文字修复](docs/视频界面文字修复.md)。前段运动中的远处代码面板属于原视频背景纹理，未作逐字重建。
+当前 9.0 秒起的倾斜、稳定展示及放大阶段使用真实字体重绘界面文字，制作依赖及修复范围见 [视频界面文字修复](docs/视频界面文字修复.md) 和 [倾斜段补齐](docs/倾斜界面与英文播报.md)。前段运动中的远处代码面板属于原视频背景纹理，未作逐字重建。
 
 ## 历史档案主题
 当前分支 `feat/bilibili-codex-boot` 已按用户提供的 [参考视频](https://www.bilibili.com/pt/video/BV1dppy6yEC9/) 与截图移植原版界面，使用 [6shenhonghong9/dsh-startup-screen](https://github.com/6shenhonghong9/dsh-startup-screen) 的网页绘制器，而非此前的 WPF 风格改编。保留原版布局、字体、逐字显现、标识组装、两步授权、核验圆环和色散揭幕，将品牌与标识替换为 Codex，并按用户提供的龙娘三视图替换对应配色。
